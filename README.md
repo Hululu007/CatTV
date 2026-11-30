@@ -17,7 +17,16 @@
   </p>
 
   <p>
-    <a href="https://github.com/cx342662/CatTV/releases">下载地址</a> &middot; <a href="#应用截图">应用截图</a> &middot; <a href="#免责声明与用户协议">免责声明</a> &middot; <a href="#致谢">致谢</a>
+    <strong>简体中文</strong> &middot;
+    <a href="README.en.md">English</a> &middot;
+    <a href="README.zh-TW.md">繁體中文</a> &middot;
+    <a href="README.ja.md">日本語</a> &middot;
+    <a href="README.ko.md">한국어</a> &middot;
+    <a href="README.es.md">Español</a>
+  </p>
+
+  <p>
+    <a href="https://github.com/cx342662/CatTV/releases">下载地址</a> &middot; <a href="#应用截图">应用截图</a> &middot; <a href="#star-history">Star History</a> &middot; <a href="#免责声明与用户协议">免责声明</a> &middot; <a href="#致谢">致谢</a>
   </p>
 </div>
 
@@ -135,3 +144,9 @@ CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优�
 <br />播放页
 
 </div>
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=cx342662/CatTV&type=Date)](https://star-history.com/#cx342662/CatTV&Date)
+
+<p align="center"><sub>图表由 <a href="https://star-history.com/">star-history.com</a> 根据仓库真实 Star 数据实时生成</sub></p>

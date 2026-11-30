@@ -18,13 +18,10 @@
     <a href="#應用截圖"><img src="images/badge-platforms.svg" height="66" alt="Phone, Tablet and TV" /></a>
   </p>
 
+  <br />
+
   <p>
-    <a href="README.md">简体中文</a> &middot;
-    <a href="README.en.md">English</a> &middot;
-    <strong>繁體中文</strong> &middot;
-    <a href="README.ja.md">日本語</a> &middot;
-    <a href="README.ko.md">한국어</a> &middot;
-    <a href="README.es.md">Español</a>
+    <a href="README.md">简体中文</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.en.md">English</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <strong>繁體中文</strong> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.ja.md">日本語</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.ko.md">한국어</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.es.md">Español</a>
   </p>
 
   <p>

@@ -18,13 +18,10 @@
     <a href="#capturas-de-pantalla"><img src="images/badge-platforms.svg" height="66" alt="Phone, Tablet and TV" /></a>
   </p>
 
+  <br />
+
   <p>
-    <a href="README.md">简体中文</a> &middot;
-    <a href="README.en.md">English</a> &middot;
-    <a href="README.zh-TW.md">繁體中文</a> &middot;
-    <a href="README.ja.md">日本語</a> &middot;
-    <a href="README.ko.md">한국어</a> &middot;
-    <strong>Español</strong>
+    <a href="README.md">简体中文</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.en.md">English</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.zh-TW.md">繁體中文</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.ja.md">日本語</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <a href="README.ko.md">한국어</a> &nbsp;&nbsp;&middot;&nbsp;&nbsp; <strong>Español</strong>
   </p>
 
   <p>

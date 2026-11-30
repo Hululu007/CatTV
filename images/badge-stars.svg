@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="66" viewBox="0 0 250 66" role="img">
+<rect x="1" y="1" width="248" height="64" rx="12" fill="#FFF8F7" stroke="#FF6154" stroke-width="1.5"/>
+<circle cx="34" cy="33" r="19" fill="#FF6154"/><path d="M29 24 L29 42 L43 33 Z" fill="#ffffff"/><polygon points="228,17 234,17 231,11" fill="#FF6154"/><text x="64" y="24" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#C4584E" letter-spacing="1.1">STARRED ON GITHUB</text>
+<text x="64" y="44" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#E0402F">92 Stars</text>
+<text x="64" y="57" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="8.5" font-weight="400" fill="#A9827C">snapshot 2026-11-30</text>
+</svg>

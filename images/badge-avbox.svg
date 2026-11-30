@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="66" viewBox="0 0 232 66" role="img">
+<rect x="1" y="1" width="230" height="64" rx="12" fill="#FDFBF5" stroke="#1A1A1A" stroke-width="2"/>
+<rect x="16" y="16" width="36" height="34" rx="7" fill="#1A1A1A"/><rect x="23" y="23" width="22" height="16" rx="2" fill="none" stroke="#FDFBF5" stroke-width="1.6"/><circle cx="28" cy="28" r="1.6" fill="#FDFBF5"/><circle cx="40" cy="28" r="1.6" fill="#FDFBF5"/><path d="M27 36 L46 36" stroke="#FDFBF5" stroke-width="1.4"/><rect x="214" y="15" width="4" height="36" rx="2" fill="#FF5F56"/><rect x="219" y="15" width="4" height="36" rx="2" fill="#FFBD2E"/><rect x="224" y="15" width="4" height="36" rx="2" fill="#27C93F"/><text x="62" y="24" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#5A554C" letter-spacing="1.3">BUILT ON</text>
+<text x="62" y="44" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#1A1A1A">AVBox</text>
+<text x="62" y="57" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="8.5" font-weight="400" fill="#8A8275">AGPL-3.0 upstream</text>
+</svg>

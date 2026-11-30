@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="66" viewBox="0 0 224 66" role="img">
+<rect x="1" y="1" width="222" height="64" rx="12" fill="#F7FBF3" stroke="#CFE3C4" stroke-width="1.5"/>
+<path d="M18 44 Q10 33 19 21" fill="none" stroke="#8CC79A" stroke-width="2" stroke-linecap="round"/><path d="M50 44 Q58 33 49 21" fill="none" stroke="#8CC79A" stroke-width="2" stroke-linecap="round"/><path d="M15 38 Q12 34 16 30 Q17 35 15 38 Z" fill="#8CC79A"/><path d="M19 29 Q15 26 18 22 Q20 26 19 29 Z" fill="#8CC79A"/><path d="M53 38 Q56 34 52 30 Q51 35 53 38 Z" fill="#8CC79A"/><path d="M49 29 Q53 26 50 22 Q48 26 49 29 Z" fill="#8CC79A"/><path d="M34 21 L36.2 27.8 L43.2 27.9 L37.6 32.2 L39.6 39 L34 35 L28.4 39 L30.4 32.2 L24.8 27.9 L31.8 27.8 Z" fill="#3B8C4A"/><text x="68" y="24" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#5B8A5F" letter-spacing="1.0">TOP LANGUAGE</text>
+<text x="68" y="44" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#2E7D32">Kotlin</text>
+<text x="68" y="57" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="8.5" font-weight="400" fill="#8AA98C">native Android</text>
+</svg>

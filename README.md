@@ -17,6 +17,14 @@
   </p>
 
   <p>
+    <a href="https://github.com/cx342662/CatTV/stargazers"><img src="images/badge-stars.svg" height="66" alt="92 stars on GitHub" /></a>
+    <a href="https://github.com/XiaochangXu/AVBox"><img src="images/badge-avbox.svg" height="66" alt="Built on AVBox" /></a>
+    <br />
+    <a href="https://kotlinlang.org/"><img src="images/badge-kotlin.svg" height="66" alt="Top language Kotlin" /></a>
+    <a href="#应用截图"><img src="images/badge-platforms.svg" height="66" alt="Phone, Tablet and TV" /></a>
+  </p>
+
+  <p>
     <strong>简体中文</strong> &middot;
     <a href="README.en.md">English</a> &middot;
     <a href="README.zh-TW.md">繁體中文</a> &middot;
@@ -73,6 +81,7 @@
 
 CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优化。感谢原作者的技术积累、持续改进与开源分享。我们尊重并保留原项目的版权声明、出处及 AGPL-3.0 许可证要求。
 
+## 五、免责与责任限制
 
 1. 本软件按"现状"提供，开发者不就软件的适用性、稳定性、无错误或无中断提供任何明示或暗示的担保。
 2. 因用户自行配置第三方源或访问第三方网站而产生的任何法律纠纷、数据安全风险或经济损失，由用户及相关第三方自行承担，开发者不承担责任。

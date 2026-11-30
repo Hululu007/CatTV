@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="66" viewBox="0 0 272 66" role="img">
+<rect x="1" y="1" width="270" height="64" rx="12" fill="#FAF8FF" stroke="#6C4CF1" stroke-width="1.5"/>
+<circle cx="34" cy="33" r="19" fill="#6C4CF1"/><rect x="24" y="27" width="6" height="12" rx="1" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="32" y="29" width="10" height="9" rx="1" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="44" y="25" width="0" height="0" fill="none"/><path d="M43 27 L52 25 L52 34 L43 34 Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/><text x="64" y="24" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="9" font-weight="700" fill="#7A63D8" letter-spacing="1.1">ONE PROJECT</text>
+<text x="64" y="44" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#4B32B3">Phone · Tablet · TV</text>
+<text x="64" y="57" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="8.5" font-weight="400" fill="#9A90C4">three platforms, one player</text>
+</svg>

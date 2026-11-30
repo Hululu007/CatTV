@@ -12,7 +12,7 @@
 
   <p>
     <a href="https://github.com/cx342662/CatTV/stargazers"><img src="images/badge-stars.svg" height="66" alt="92 stars on GitHub" /></a>
-    <a href="https://github.com/XiaochangXu/AVBox"><img src="images/badge-avbox.svg" height="66" alt="Built on AVBox" /></a>
+    <a href="#disclaimer"><img src="images/badge-privacy.svg" height="66" alt="Privacy first: 100% local, no ads or tracking" /></a>
     <br />
     <a href="https://kotlinlang.org/"><img src="images/badge-kotlin.svg" height="66" alt="Top language Kotlin" /></a>
     <a href="#capturas-de-pantalla"><img src="images/badge-platforms.svg" height="66" alt="Phone, Tablet and TV" /></a>

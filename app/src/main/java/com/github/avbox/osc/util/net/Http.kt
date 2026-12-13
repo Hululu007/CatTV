@@ -27,8 +27,10 @@ object Http {
         return executeWithRetry(HttpRequest(url).apply(init).build(), client())
     }
 
-    suspend fun getLimitedUtf8(url: String, maxBytes: Long): String {
-        return executeChecked(HttpRequest(url).build(), client(), retry = false) { response ->
+    suspend fun getLimitedUtf8(url: String, maxBytes: Long, refresh: Boolean = false): String {
+        val request = HttpRequest(url).build()
+        val checked = if (refresh) request.newBuilder().header("Cache-Control", "no-cache").build() else request
+        return executeChecked(checked, client(), retry = false) { response ->
             val source = response.body.source()
             require(!source.request(maxBytes + 1)) { "Response exceeds size limit" }
             source.readUtf8()

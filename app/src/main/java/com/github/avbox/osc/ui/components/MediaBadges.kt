@@ -126,11 +126,29 @@ internal object MediaBadges {
         val url = requireNotNull(input.trim().lineSequence().joinToString("") { it.trim() }.toHttpUrlOrNull())
         require(url.isHttps)
         val key = url.toString()
-        val json = Http.getLimitedUtf8(key, 2_000_000)
+        val rules = downloadPack(key)
+        saveLibrary(Library((packUrls + key).distinct(), key), rules)
+    }
+
+    suspend fun refreshPack(key: String): Boolean {
+        require(key in packUrls && key.toHttpUrlOrNull()?.isHttps == true)
+        val old = readPack(key)
+        val rules = downloadPack(key, refresh = true)
+        if (old == readPack(key)) return false
+        if (key == packUrl) {
+            imported = rules
+            revision++
+        }
+        return true
+    }
+
+    private suspend fun downloadPack(key: String, refresh: Boolean = false): List<MediaBadgeRule> {
+        val json = Http.getLimitedUtf8(key, 2_000_000, refresh)
         val rules = withContext(Dispatchers.Default) { parsePack(json) }
         require(rules.isNotEmpty())
-        check(KV.put(packKey(key), json))
-        saveLibrary(Library((packUrls + key).distinct(), key), rules)
+        if (refresh) require(key in packUrls)
+        if (!refresh || readPack(key) != json) check(KV.put(packKey(key), json))
+        return rules
     }
 
     suspend fun selectPack(url: String) {

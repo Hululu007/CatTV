@@ -46,17 +46,7 @@ class Danmu {
 
         private fun parseJsonComments(danmu: Danmu, source: String) {
             try {
-                val comments = if (source.startsWith("[")) org.json.JSONArray(source) else {
-                    val root = org.json.JSONObject(source)
-                    root.optJSONArray("comments") ?: root.optJSONArray("data")
-                        ?: root.optJSONObject("data")?.optJSONArray("comments") ?: return
-                }
-                for (index in 0 until comments.length()) {
-                    val item = comments.optJSONObject(index) ?: continue
-                    val param = item.optString("p", "")
-                    val text = item.optString("m", "").ifEmpty { item.optString("text", "") }.ifEmpty { item.optString("content", "") }
-                    if (param.isNotEmpty() && text.isNotEmpty()) danmu.data.add(Data(param, text))
-                }
+                danmu.data.addAll(DanmuJsonReader.read(source))
             } catch (error: org.json.JSONException) {
                 com.github.avbox.osc.util.AppLog.e("Danmu JSON parse failed: " + error.message)
             }

@@ -264,7 +264,7 @@ private fun HomeChannelListSection(
     ) {
         LazyColumn(
             state = groupListState,
-            modifier = Modifier.weight(0.38f).fillMaxHeight(),
+            modifier = Modifier.weight(if (adaptive().split) .24f else .38f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
@@ -291,7 +291,7 @@ private fun HomeChannelListSection(
             }
         }
         LazyColumn(
-            modifier = Modifier.weight(0.62f).fillMaxHeight(),
+            modifier = Modifier.weight(if (adaptive().split) .76f else .62f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {

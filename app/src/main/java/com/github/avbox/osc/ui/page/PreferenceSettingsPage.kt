@@ -47,15 +47,6 @@ import kotlin.math.roundToInt
 
 @Composable
 fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
-    val uiConfig = UiSettingsState.config
-    val playbackConfig = PlaybackSettingsState.config
-    val danmuConfig = DanmuSettingsState.config
-    val searchConfig = SearchSettingsState.config
-    var sliderSpeed by remember(uiConfig.longPressSpeed) { mutableStateOf(uiConfig.longPressSpeed) }
-    var sliderBuffer by remember(playbackConfig.bufferTimes) { mutableStateOf(playbackConfig.bufferTimes) }
-    var sliderThreads by remember(searchConfig.searchThreads) { mutableStateOf(searchConfig.searchThreads) }
-    var danmuApiDialog by remember { mutableStateOf(false) }
-
     val listState = rememberScrollState()
     AppTopBarScaffold(
         titleContent = {
@@ -78,21 +69,63 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
         ) {
             Spacer(Modifier.height(topPad + 8.dp))
 
-            SettingsGroup(title = stringResource(R.string.settings_group_language_layout)) {
+            PreferenceControls(-1)
+            Spacer(Modifier.height(64.dp))
+        }
+    }
+
+
+}
+
+@Composable
+internal fun PreferenceControls(section: Int) {
+    val uiConfig = UiSettingsState.config
+    val playbackConfig = PlaybackSettingsState.config
+    val danmuConfig = DanmuSettingsState.config
+    val searchConfig = SearchSettingsState.config
+    var sliderSpeed by remember(uiConfig.longPressSpeed) { mutableStateOf(uiConfig.longPressSpeed) }
+    var sliderBuffer by remember(playbackConfig.bufferTimes) { mutableStateOf(playbackConfig.bufferTimes) }
+    var sliderThreads by remember(searchConfig.searchThreads) { mutableStateOf(searchConfig.searchThreads) }
+    var danmuApiDialog by remember { mutableStateOf(false) }
+    if (section == 6 || section == -1) SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.FIRST) {
                     LanguageRow()
                 }
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_hide_status_bar),
+                        leadingIconRes = R.drawable.ic_pref_hide_status_bar,
+                        subtitle = stringResource(R.string.settings_hide_status_bar_subtitle),
+                        checked = uiConfig.hideStatusBar,
+                        onCheckedChange = { UiSettingsState.hideStatusBar = it },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_nav_animation_disable),
+                        leadingIconRes = R.drawable.ic_pref_nav_animation,
+                        checked = uiConfig.navAnimationDisabled,
+                        onCheckedChange = { UiSettingsState.navAnimationDisabled = it },
+                    )
+                }
+    }
+    if (section == 7 || section == -1) SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.LAST) {
                     CollectColumnsRow(
                         columns = uiConfig.collectColumns,
                         onSelect = { columns -> UiSettingsState.collectColumns = columns },
                     )
                 }
-            }
-
-            Spacer(Modifier.height(28.dp))
-
-            SettingsGroup(title = stringResource(R.string.settings_group_privacy)) {
+                SettingsCard(SettingsCardPosition.LAST) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_nav_live_hidden),
+                        leadingIconRes = R.drawable.ic_pref_nav_live_hidden,
+                        checked = uiConfig.navLiveHidden,
+                        onCheckedChange = { UiSettingsState.navLiveHidden = it },
+                    )
+                }
+    }
+    if (section == 4 || section == -1) SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_history_merge),
@@ -117,15 +150,6 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsSwitchRow(
-                        title = stringResource(R.string.settings_hide_status_bar),
-                        leadingIconRes = R.drawable.ic_pref_hide_status_bar,
-                        subtitle = stringResource(R.string.settings_hide_status_bar_subtitle),
-                        checked = uiConfig.hideStatusBar,
-                        onCheckedChange = { UiSettingsState.hideStatusBar = it },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_gesture_disable),
                         leadingIconRes = R.drawable.ic_pref_gesture,
                         subtitle = stringResource(R.string.settings_gesture_disable_subtitle),
@@ -133,27 +157,6 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = { UiSettingsState.gestureControlDisabled = it },
                     )
                 }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_nav_animation_disable),
-                        leadingIconRes = R.drawable.ic_pref_nav_animation,
-                        checked = uiConfig.navAnimationDisabled,
-                        onCheckedChange = { UiSettingsState.navAnimationDisabled = it },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.LAST) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_nav_live_hidden),
-                        leadingIconRes = R.drawable.ic_pref_nav_live_hidden,
-                        checked = uiConfig.navLiveHidden,
-                        onCheckedChange = { UiSettingsState.navLiveHidden = it },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
-
-            SettingsGroup(title = stringResource(R.string.settings_group_play_search)) {
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_auto_switch_line),
@@ -202,6 +205,8 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
                         },
                     )
                 }
+    }
+    if (section == 3 || section == -1) SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsSliderRow(
                         title = stringResource(R.string.settings_buffer_time),
@@ -218,6 +223,8 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
                         },
                     )
                 }
+    }
+    if (section == 0 || section == -1) SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.LAST) {
                     SettingsSliderRow(
                         title = stringResource(R.string.settings_search_threads),
@@ -234,12 +241,7 @@ fun PreferenceSettingsScreen(onNavigateBack: () -> Unit) {
                         },
                     )
                 }
-            }
-
-            Spacer(Modifier.height(64.dp))
-        }
     }
-
     if (danmuApiDialog) {
         TextEditDialog(
             title = stringResource(R.string.settings_danmu_api),

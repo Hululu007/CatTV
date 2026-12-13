@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VodImagesTest {
+    @Test
+    fun alternateOnlyForPublicTmdbImages() {
+        fun host(url: String) = VodImages.alternateImageHost(okhttp3.Request.Builder().url(url).build().url)
+        assertEquals("image.tmdb.org", host("https://images.tmdb.org/t/p/w780/a.jpg"))
+        assertEquals("images.tmdb.org", host("https://image.tmdb.org/t/p/original/b.png"))
+        assertNull(host("https://example.com/t/p/w780/a.jpg"))
+        assertNull(host("https://image.tmdb.org/t/p/w780/a.jpg?token=test"))
+        assertNull(host("https://image.tmdb.org/other"))
+    }
+
 
     @Test
     fun upgradesDoubanSmallPosterToLarge() {

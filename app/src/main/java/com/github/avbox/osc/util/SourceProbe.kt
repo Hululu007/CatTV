@@ -43,7 +43,7 @@ object SourceProbe {
     suspend fun probe(url: String, decode: (String) -> String = { it }): SourceProbeResult = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
         try {
-            val request = Request.Builder().url(url.substringBefore(";pk;")).get().build()
+            val request = com.github.avbox.osc.net.sourceRequest(url.substringBefore(";pk;"))
             val call = client.newCall(request)
             val response = suspendCancellableCoroutine<Response> { cont ->
                 cont.invokeOnCancellation { call.cancel() }
@@ -60,7 +60,7 @@ object SourceProbe {
                 require(it.isSuccessful) { "Config HTTP ${it.code}" }
                 val text = it.peekBody(MAX_BYTES + 1).string()
                 require(text.toByteArray().size <= MAX_BYTES) { "Config exceeds probe limit" }
-                val count = countSites(decode(text))
+                val count = if (com.github.avbox.osc.runtime.node.NodeSourceRuntime.isChecksumSource(url, text)) -1 else countSites(decode(text))
                 SourceProbeResult((System.nanoTime() - started) / 1000000, count, true, System.currentTimeMillis())
             }
         } catch (e: CancellationException) {

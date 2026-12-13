@@ -122,38 +122,55 @@ def init(ru,extend):
     setExtendInfo(ru, extend)
     ru.init(spoList if len(spoList) > 0 else extend)
 
+def encodeSpiderResult(result):
+    if isinstance(result, bytes):
+        result = result.decode('utf-8-sig')
+    if isinstance(result, str):
+        text = result.lstrip('\ufeff').strip()
+        parsed = json.loads(text)
+        if not isinstance(parsed, (dict, list)):
+            raise ValueError('Spider JSON response must be an object or array')
+        return text
+    return json.dumps(result, ensure_ascii=False)
+
 def homeContent(ru,filter):
     result = ru.homeContent(filter)
-    formatJo = json.dumps(result,ensure_ascii=False)
+    formatJo = encodeSpiderResult(result)
     return formatJo
 
 def homeVideoContent(ru):
     result = ru.homeVideoContent()
-    formatJo = json.dumps(result,ensure_ascii=False)
+    formatJo = encodeSpiderResult(result)
     return formatJo
 
 def categoryContent(ru,tid, pg, filter, extend):
     result = ru.categoryContent(tid, pg, filter, str2json(extend))
-    formatJo = json.dumps(result,ensure_ascii=False)
+    formatJo = encodeSpiderResult(result)
     return formatJo
 
 def detailContent(ru,array):
     result = ru.detailContent(str2json(array))
-    formatJo = json.dumps(result,ensure_ascii=False)
+    formatJo = encodeSpiderResult(result)
     return formatJo
 
 def playerContent(ru,flag,id,vipFlags):
     result = ru.playerContent(flag,id,str2json(vipFlags))
-    formatJo = json.dumps(result,ensure_ascii=False)
+    formatJo = encodeSpiderResult(result)
     return formatJo
 
 def liveContent(ru,url):
     result = ru.liveContent(url)
-    return result
+    if isinstance(result, bytes):
+        return result.decode('utf-8-sig')
+    if isinstance(result, str):
+        return result
+    if isinstance(result, (dict, list)):
+        return encodeSpiderResult(result)
+    raise ValueError('Unsupported live response type')
 
 def searchContent(ru,key,quick):
     result = ru.searchContent(key,quick)
-    formatJo = json.dumps(result,ensure_ascii=False)
+    formatJo = encodeSpiderResult(result)
     return formatJo
 
 def localProxy(ru,param):

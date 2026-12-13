@@ -10,6 +10,7 @@ object KV {
     private const val MMAP_ID = "avbox_kv"
 
     private var store: MMKV? = null
+    internal val initialized: Boolean get() = store != null
 
     @JvmStatic
     fun init(context: Context) {

@@ -55,7 +55,6 @@ import com.github.avbox.osc.R
 import com.github.avbox.osc.ui.components.AppTopBarScaffold
 import com.github.avbox.osc.ui.components.CapsuleSegmentedButton
 import com.github.avbox.osc.ui.components.PhoneMockupPreview
-import com.github.avbox.osc.ui.components.RowLeadingIcon
 import com.github.avbox.osc.ui.components.SegmentOption
 import com.github.avbox.osc.ui.components.SettingsCard
 import com.github.avbox.osc.ui.components.SettingsCardPosition
@@ -86,15 +85,9 @@ private const val PresetSeedWideColumns = 8
 
 @Composable
 fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
-    val cardConfig by com.github.avbox.osc.util.HomeCardSettings.config.collectAsState()
-    val cardsEnabled = com.github.avbox.osc.util.homeCardsEnabled(cardConfig)
     val config = AppThemeState.config
     val isCustom = config.source == ThemeSource.CUSTOM
     var seedPickerOpen by remember { mutableStateOf(false) }
-    var navigationPreviewOpen by remember { mutableStateOf(false) }
-    if (navigationPreviewOpen) NavigationCardPreview { navigationPreviewOpen = false }
-    var cardPreviewOpen by remember { mutableStateOf(false) }
-    if (cardPreviewOpen) ThemeCardPreview(onDismiss = { cardPreviewOpen = false })
     val glassConfig = LiquidGlassState.config
     var blurValue by remember(glassConfig.blurDp) { mutableStateOf(glassConfig.blurDp) }
     var distortionValue by remember(glassConfig.distortionDp) { mutableStateOf(glassConfig.distortionDp) }
@@ -136,45 +129,6 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
             }
 
             LauncherIconSettings()
-            SettingsCard(SettingsCardPosition.SINGLE) {
-                SettingsSwitchRow(title = stringResource(R.string.home_hero_visible),
-                        leadingIconRes = R.drawable.ic_layout_horizontal,
-                    checked = com.github.avbox.osc.util.homeHeroVisible(cardConfig),
-                    onCheckedChange = { com.github.avbox.osc.util.HomeCardSettings.setHeroVisible(it) })
-            }
-
-            SettingsGroup(title = stringResource(R.string.card_preview_title)) {
-                SettingsCard(SettingsCardPosition.FIRST) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.card_custom_enabled),
-                        leadingIconRes = R.drawable.ic_card_source,
-                        checked = cardsEnabled,
-                        onCheckedChange = { com.github.avbox.osc.util.HomeCardSettings.setEnabled(it) },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    com.github.avbox.osc.ui.components.SettingsRow(
-                        title = stringResource(R.string.card_preview_title),
-                        leadingIconRes = R.drawable.ic_episode_grid_all,
-                        onClick = { cardPreviewOpen = true },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    com.github.avbox.osc.ui.components.SettingsRow(
-                        title = stringResource(R.string.card_navigation_title),
-                        leadingIconRes = R.drawable.ic_pref_nav_animation,
-                        onClick = { navigationPreviewOpen = true },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.LAST) {
-                    com.github.avbox.osc.ui.components.SettingsRow(
-                        title = stringResource(R.string.card_restore_default),
-                        leadingIconRes = R.drawable.ic_player_rotate,
-                        onClick = { com.github.avbox.osc.util.HomeCardSettings.reset() },
-                    )
-                }
-            }
-
             SettingsGroup(title = stringResource(R.string.theme_color)) {
                 ThemeCard(SettingsCardPosition.FIRST) {
                     CustomThemeSwitchRow(
@@ -231,7 +185,6 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            RowLeadingIcon(R.drawable.ic_theme_liquid_glass, enabled = true)
                             Text(
                                 text = stringResource(R.string.theme_liquid_glass),
                                 style = MaterialTheme.typography.titleMedium,
@@ -306,7 +259,7 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                     TextButton(onClick = { com.github.avbox.osc.ui.theme.ControlSizeState.reset() }) { Text(stringResource(R.string.theme_reset)) }
                 }
                 Text(stringResource(R.string.control_size_hint), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
-                val labels = listOf(R.string.control_size_top, R.string.control_size_clover, R.string.control_size_nav_height, R.string.control_size_nav_icon)
+                val labels = listOf(R.string.control_size_top, R.string.control_size_clover, R.string.control_size_nav_height, R.string.control_size_nav_icon, R.string.control_size_search, R.string.control_size_search_icon)
                 labels.forEachIndexed { index, label ->
                     val value = com.github.avbox.osc.ui.theme.ControlSizeState.values[index]
                     GlassSliderRow(stringResource(label), value.toFloat(), 60f..120f,
@@ -358,7 +311,6 @@ private fun CustomThemeSwitchRow(checked: Boolean, onCheckedChange: (Boolean) ->
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowLeadingIcon(R.drawable.ic_theme_custom, enabled = true)
         Text(
             text = stringResource(R.string.theme_custom_theme),
             style = MaterialTheme.typography.titleMedium,
@@ -680,4 +632,106 @@ internal fun LauncherIconSettings() {
             }
         }
     }
+}
+
+@Composable
+internal fun HomeStyleControls() {
+    val cardConfig by com.github.avbox.osc.util.HomeCardSettings.config.collectAsState()
+    val cardsEnabled = com.github.avbox.osc.util.homeCardsEnabled(cardConfig)
+    var navigationPreviewOpen by remember { mutableStateOf(false) }
+    if (navigationPreviewOpen) NavigationCardPreview { navigationPreviewOpen = false }
+    var cardPreviewOpen by remember { mutableStateOf(false) }
+    if (cardPreviewOpen) ThemeCardPreview(onDismiss = { cardPreviewOpen = false })
+            SettingsCard(SettingsCardPosition.SINGLE) {
+                SettingsSwitchRow(title = stringResource(R.string.home_hero_visible),
+                        leadingIconRes = R.drawable.ic_layout_horizontal,
+                    checked = com.github.avbox.osc.util.homeHeroVisible(cardConfig),
+                    onCheckedChange = { com.github.avbox.osc.util.HomeCardSettings.setHeroVisible(it) })
+            }
+
+            val atmosphere by com.github.avbox.osc.util.HomeSettings.dualAtmosphere.collectAsState()
+            SettingsCard(SettingsCardPosition.SINGLE) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.home_dual_atmosphere),
+                    leadingIconRes = R.drawable.ic_layout_horizontal,
+                    checked = atmosphere,
+                    onCheckedChange = com.github.avbox.osc.util.HomeSettings::setDualAtmosphere,
+                )
+            }
+            val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
+            SettingsCard(SettingsCardPosition.SINGLE) {
+                com.github.avbox.osc.ui.components.SettingsOptionMenuRow(
+                    title = stringResource(R.string.hero_font_color),
+                    options = listOf(stringResource(R.string.hero_font_white), stringResource(R.string.hero_font_black)),
+                    valueText = stringResource(if (whiteText) R.string.hero_font_white else R.string.hero_font_black),
+                    selectedIndex = if (whiteText) 0 else 1,
+                    onSelect = { com.github.avbox.osc.util.HomeSettings.setWhiteText(it == 0) },
+                )
+            }
+            val artTitles by com.github.avbox.osc.util.HomeSettings.artTitles.collectAsState()
+            SettingsCard(SettingsCardPosition.SINGLE) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.home_art_titles),
+                    leadingIconRes = R.drawable.ic_layout_horizontal,
+                    checked = artTitles,
+                    onCheckedChange = com.github.avbox.osc.util.HomeSettings::setArtTitles,
+                )
+            }
+
+            SettingsGroup(title = stringResource(R.string.card_preview_title)) {
+                SettingsCard(SettingsCardPosition.FIRST) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.card_custom_enabled),
+                        leadingIconRes = R.drawable.ic_card_source,
+                        checked = cardsEnabled,
+                        onCheckedChange = { com.github.avbox.osc.util.HomeCardSettings.setEnabled(it) },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    com.github.avbox.osc.ui.components.SettingsRow(
+                        title = stringResource(R.string.card_preview_title),
+                        leadingIconRes = R.drawable.ic_episode_grid_all,
+                        onClick = { cardPreviewOpen = true },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    com.github.avbox.osc.ui.components.SettingsRow(
+                        title = stringResource(R.string.card_navigation_title),
+                        leadingIconRes = R.drawable.ic_pref_nav_animation,
+                        onClick = { navigationPreviewOpen = true },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.LAST) {
+                    com.github.avbox.osc.ui.components.SettingsRow(
+                        title = stringResource(R.string.card_restore_default),
+                        leadingIconRes = R.drawable.ic_player_rotate,
+                        onClick = { com.github.avbox.osc.util.HomeCardSettings.reset() },
+                    )
+                }
+            }
+
+            SettingsGroup(title = stringResource(R.string.rating_display_settings)) {
+                val ratingSettings = com.github.avbox.osc.util.RatingDisplaySettings
+                for ((index, platform) in ratingSettings.order.withIndex()) {
+                    SettingsCard(SettingsCardPosition.SINGLE) {
+                        SettingsSwitchRow(
+                            title = when (platform) {
+                                "imdb" -> "IMDb"
+                                "tmdb" -> "TMDB"
+                                "douban" -> stringResource(R.string.rating_platform_douban)
+                                "trakt" -> "Trakt"
+                                "tomatoes" -> "Rotten Tomatoes"
+                                "popcorn" -> stringResource(R.string.rating_platform_audience)
+                                else -> "Metacritic"
+                            },
+                            leadingIconRes = R.drawable.ic_card_source,
+                            checked = ratingSettings.visible(platform),
+                            onCheckedChange = { ratingSettings.setVisible(platform, it) },
+                        )
+                        if (index > 0) androidx.compose.material3.TextButton(onClick = { ratingSettings.moveUp(platform) }) {
+                            Text(stringResource(R.string.rating_move_up))
+                        }
+                    }
+                }
+            }
 }

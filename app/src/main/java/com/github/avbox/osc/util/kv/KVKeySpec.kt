@@ -25,7 +25,7 @@ class KVKeySpec : KVDecoder.TypeRegistry {
         @JvmStatic
         fun typeOfDynamic(key: String): Type? {
             if (key.startsWith(KVKeys.MEDIA_BADGES + "_saved:") ||
-                key.startsWith("douban_title_binding_") || key.startsWith("douban_binding_")
+                key.startsWith("custom_hero_") || key.startsWith("douban_title_binding_") || key.startsWith("douban_binding_")
             ) return TYPES[KVKeys.API_URL]
             if (key.startsWith(KVKeys.LIVE_GROUP_INDEX)) return TYPES[KVKeys.LIVE_GROUP_INDEX]
             if (key.startsWith(JS_RUNTIME_PREFIX) || key.startsWith(CACHE_PREFIX)) return TYPES[KVKeys.API_URL]
@@ -46,19 +46,30 @@ class KVKeySpec : KVDecoder.TypeRegistry {
         }
 
         init {
+            register("interface_layout", "auto")
             register(KVKeys.MEDIA_BADGES + "_library", "")
             register(KVKeys.MEDIA_BADGES + "_url", "")
             register(KVKeys.MEDIA_BADGES + "_pack", "")
             register(KVKeys.MEDIA_BADGES + "_enabled", true)
             register(KVKeys.MEDIA_BADGES + "_player", true)
             register(KVKeys.MEDIA_BADGES + "_controls", true)
-            listOf("control_size_top", "control_size_clover", "control_size_nav_height", "control_size_nav_icon").forEach { register(it, 100) }
+            listOf("control_size_top", "control_size_clover", "control_size_nav_height", "control_size_nav_icon", "control_size_search", "control_size_search_icon").forEach { register(it, 100) }
             register(KVKeys.MEDIA_BADGES + "_cards", true)
             register(KVKeys.MEDIA_BADGES + "_hide_partial", true)
             register("home_card_layouts_v1", "")
+            register("home_art_titles", true)
+            register("hero_white_text", true)
+            register("home_dual_atmosphere", false)
+            register("rating_display_hidden", "")
+            register("rating_display_order", "")
             register("background_playback", false)
             register("rotate_auto_fullscreen", false)
             register("swipe_down_fullscreen", true)
+            register("smart_skip_intro", true)
+            register("smart_skip_outro", true)
+            register("smart_skip_auto_intro", false)
+            register("smart_skip_auto_outro", false)
+            register("smart_skip_prompts", true)
             register(KVKeys.API_URL, "")
             register(KVKeys.EPG_URL, "")
             register(KVKeys.API_LINE_SOURCE, "")

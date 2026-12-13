@@ -137,6 +137,7 @@ fun FloatingNavBar(
     actionItem: GlassTabItem? = null,
     onActionClick: () -> Unit = {},
 ) {
+    val searchScale = if (tabs.size == 1) com.github.avbox.osc.ui.theme.ControlSizeState.scale(4) else 1f
     val tabsCount = tabs.size
     val actionSlot = actionItem?.let { NavMetrics.actionSlotFor(tabsCount) }
     val slotCount = tabsCount + if (actionItem != null) 1 else 0
@@ -231,7 +232,7 @@ fun FloatingNavBar(
                     }
                 },
                 onDrag = { _, dragAmount ->
-                    if (slotStridePx > 0f) {
+                    if (slotStridePx > 0f && tabsCount > 1) {
                         val dragAlongAxis = if (isHorizontal) dragAmount.x else dragAmount.y
                         val direction = if (isHorizontal && !isLtr) -1f else 1f
                         updateValue(
@@ -331,7 +332,7 @@ fun FloatingNavBar(
                     onDrawSurface = { drawRect(containerColor) }
                 )
                 .then(interactiveHighlight?.modifier ?: Modifier)
-                .crossAxisSize(axis, if (axis == NavAxis.Horizontal) 64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) else 64.dp)
+                .crossAxisSize(axis, if (axis == NavAxis.Horizontal) 64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) * searchScale else 64.dp)
                 .mainAxisStretch(axis)
                 .padding(4.dp),
             horizontalContent = {
@@ -399,7 +400,7 @@ fun FloatingNavBar(
                         onDrawSurface = { drawRect(containerColor) }
                     )
                     .then(interactiveHighlight?.modifier ?: Modifier)
-                    .crossAxisSize(axis, if (axis == NavAxis.Horizontal) (64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) - 8.dp) else 56.dp)
+                    .crossAxisSize(axis, if (axis == NavAxis.Horizontal) (64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) * searchScale - 8.dp) else 56.dp)
                     .mainAxisStretch(axis)
                     .mainAxisPadding(axis, 4.dp)
                     .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
@@ -493,7 +494,7 @@ fun FloatingNavBar(
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     }
                 )
-                .crossAxisSize(axis, if (axis == NavAxis.Horizontal) (64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) - 8.dp) else 56.dp)
+                .crossAxisSize(axis, if (axis == NavAxis.Horizontal) (64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) * searchScale - 8.dp) else 56.dp)
                 .mainAxisLength(
                     axis,
                     with(density) { ((totalStridePx - 8f.dp.toPx()) / slotCount).toDp() }
@@ -583,6 +584,8 @@ private fun NavTabItem(
     role: Role = Role.Tab,
 ) {
     val scale = LocalNavTabScale.current
+    val searchScale = if (tab.iconRes == com.github.avbox.osc.R.drawable.ic_home_search) com.github.avbox.osc.ui.theme.ControlSizeState.scale(4) else 1f
+    val iconScale = if (tab.iconRes == com.github.avbox.osc.R.drawable.ic_home_search) com.github.avbox.osc.ui.theme.ControlSizeState.scale(5) else 1f
     val iconColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
     else MaterialTheme.colorScheme.onSurfaceVariant
     val textColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
@@ -609,7 +612,7 @@ private fun NavTabItem(
             painter = painterResource(tab.iconRes),
             contentDescription = null,
             tint = iconColor,
-            modifier = Modifier.size(minOf(24.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(3), (64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) - 26.dp).coerceAtLeast(12.dp)))
+            modifier = Modifier.size(minOf(24.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(3) * iconScale, (64.dp * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) * searchScale - 26.dp).coerceAtLeast(12.dp)))
         )
         if (selected) {
             Text(

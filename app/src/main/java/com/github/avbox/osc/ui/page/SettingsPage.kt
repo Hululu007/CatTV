@@ -4,6 +4,9 @@ package com.github.avbox.osc.ui.page
 
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.clickable
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,6 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import com.github.avbox.osc.ui.panel
+import com.github.avbox.osc.ui.LayoutPreference
+import com.github.avbox.osc.ui.HomePosterPreference
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -166,6 +172,7 @@ fun SettingsPage(
     val context = LocalContext.current
     val versionName = remember { DefaultConfig.appVersionName(context) ?: "" }
     var badgeSheet by remember { mutableStateOf(false) }
+    var disclaimer by remember { mutableStateOf(false) }
     var aboutSheet by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
     var backupBusy by remember { mutableStateOf(false) }
@@ -199,39 +206,49 @@ fun SettingsPage(
     var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
 
 
-    val listState = rememberScrollState()
-
-    AppTopBarScaffold(
-        topBarStartInset = navStart,
-        titleContent = {
-            Text(
-                text = stringResource(R.string.tab_mine),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        },
-    ) { topPad, _ ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(listState)
-                .padding(horizontal = 16.dp)
-                .padding(start = navStart, bottom = 8.dp + navBottom),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
-        ) {
-            Spacer(Modifier.height(topPad - 20.dp))
-
-            AppInfoHeaderCard(versionName = versionName)
-
-            SettingsGroup(title = null) {
-                SettingsCard(SettingsCardPosition.FIRST) {
+    CatSettingsHub(versionName, navStart, navBottom) { section ->
+        when (section) {
+            0 -> ResourceControls()
+            1 -> LiveControls()
+            2 -> SettingsGroup(title = null) {
+                SettingsRow(title = "TMDB 刮削与图片", onClick = { ConfigManageActivity.start(context, ConfigMode.Tmdb) })
+                SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
-                        title = stringResource(R.string.settings_config_manage),
-                        subtitle = stringResource(R.string.settings_config_manage_subtitle),
-                        iconRes = R.drawable.ic_settings_api,
-                        onClick = { ConfigManageActivity.start(context) },
+                        title = stringResource(R.string.media_badges_title),
+                        iconRes = R.drawable.ic_settings_play,
+                        onClick = { badgeSheet = true },
                     )
                 }
+            }
+            5 -> SubtitleControls()
+            6 -> SettingsGroup(title = null) {
+                val choosing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsRow(
+                        title = "界面布局模式",
+                        subtitle = LayoutPreference.labels.getValue(LayoutPreference.mode),
+                        iconRes = R.drawable.ic_settings_theme,
+                        onClick = { choosing.value = true },
+                    )
+                }
+                if (choosing.value) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { choosing.value = false },
+                    title = { androidx.compose.material3.Text("界面布局模式") },
+                    text = {
+                        Column {
+                            LayoutPreference.labels.forEach { (key, label) ->
+                                androidx.compose.material3.TextButton(onClick = {
+                                    LayoutPreference.select(key)
+                                    choosing.value = false
+                                }) {
+                                    androidx.compose.material3.RadioButton(LayoutPreference.mode == key, null)
+                                    androidx.compose.material3.Text("  $label")
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                )
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
                         title = stringResource(R.string.settings_theme),
@@ -240,25 +257,38 @@ fun SettingsPage(
                         onClick = { ThemeSettingsActivity.start(context) },
                     )
                 }
+            }
+            7 -> {
+                HomeDisplayControls()
+                SettingsGroup(title = null) {
+                val choosingPosters = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
-                        title = stringResource(R.string.settings_play),
-                        subtitle = stringResource(R.string.settings_play_subtitle),
-                        iconRes = R.drawable.ic_settings_play,
-                        onClick = { PlaySettingsActivity.start(context) },
+                        title = "首页海报排列数",
+                        subtitle = HomePosterPreference.label(HomePosterPreference.count),
+                        iconRes = R.drawable.ic_settings_theme,
+                        onClick = { choosingPosters.value = true },
                     )
                 }
-                SettingsCard(SettingsCardPosition.LAST) {
-                    SettingsRow(
-                        title = stringResource(R.string.settings_preference_title),
-                        subtitle = stringResource(R.string.settings_preference_subtitle),
-                        iconRes = R.drawable.ic_settings_preference,
-                        onClick = { PreferenceSettingsActivity.start(context) },
-                    )
-                }
-            }
-
-            SettingsGroup(title = null) {
+                if (choosingPosters.value) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { choosingPosters.value = false },
+                    title = { androidx.compose.material3.Text("首页海报排列数") },
+                    text = {
+                        Column {
+                            HomePosterPreference.options.forEach { key ->
+                                val label = HomePosterPreference.label(key)
+                                androidx.compose.material3.TextButton(onClick = {
+                                    HomePosterPreference.select(key)
+                                    choosingPosters.value = false
+                                }) {
+                                    androidx.compose.material3.RadioButton(HomePosterPreference.count == key, null)
+                                    androidx.compose.material3.Text("  $label")
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                )
                 SettingsCard(SettingsCardPosition.FIRST) {
                     val uiConfig = UiSettingsState.config
                     SettingsOptionMenuRow(
@@ -290,6 +320,43 @@ fun SettingsPage(
                         onSelect = { idx -> SearchSettingsState.historyNumIndex = idx },
                     )
                 }
+                }
+            }
+            8 -> SettingsGroup(title = "本地备份") {
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsRow(
+                        title = stringResource(R.string.backup_export),
+                        iconRes = R.drawable.ic_settings_api,
+                        onClick = { if (!backupBusy) exportBackup.launch("CatTV-backup.json") },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsRow(
+                        title = stringResource(R.string.backup_import),
+                        iconRes = R.drawable.ic_settings_api,
+                        onClick = { if (!backupBusy) importBackup.launch(arrayOf("application/json", "text/plain")) },
+                    )
+                }
+            }
+            9 -> SettingsGroup(title = null) {
+                SettingsCard(SettingsCardPosition.LAST) {
+                    val uiConfig = UiSettingsState.config
+                    SettingsOptionMenuRow(
+                        title = "加密 DNS",
+                        subtitle = stringResource(R.string.settings_doh_subtitle),
+                        iconRes = R.drawable.ic_settings_doh,
+                        valueText = if (uiConfig.dohIndex == 0) stringResource(R.string.common_off)
+                        else HttpClients.dnsHttpsList.getOrNull(uiConfig.dohIndex)
+                            ?: stringResource(R.string.common_off),
+                        options = HttpClients.dnsHttpsList.mapIndexed { index, name ->
+                            if (index == 0) context.getString(R.string.common_off) else name
+                        },
+                        selectedIndex = uiConfig.dohIndex,
+                        onSelect = { idx -> UiSettingsState.dohIndex = idx },
+                    )
+                }
+            }
+            10 -> SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     var showClearCacheDialog by rememberSaveable { mutableStateOf(false) }
                     SettingsRow(
@@ -329,52 +396,25 @@ fun SettingsPage(
                         )
                     }
                 }
-                SettingsCard(SettingsCardPosition.LAST) {
-                    val uiConfig = UiSettingsState.config
-                    SettingsOptionMenuRow(
-                        title = "DOH",
-                        subtitle = stringResource(R.string.settings_doh_subtitle),
-                        iconRes = R.drawable.ic_settings_doh,
-                        valueText = if (uiConfig.dohIndex == 0) stringResource(R.string.common_off)
-                        else HttpClients.dnsHttpsList.getOrNull(uiConfig.dohIndex)
-                            ?: stringResource(R.string.common_off),
-                        options = HttpClients.dnsHttpsList.mapIndexed { index, name ->
-                            if (index == 0) context.getString(R.string.common_off) else name
-                        },
-                        selectedIndex = uiConfig.dohIndex,
-                        onSelect = { idx -> UiSettingsState.dohIndex = idx },
+            }
+            11 -> SettingsGroup(title = null) {
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsRow(
+                        title = "运行组件管理",
+                        subtitle = "Node.js、QuickJS、Python 与播放组件",
+                        iconRes = R.drawable.ic_settings_api,
+                        onClick = { context.startActivity(android.content.Intent(context, com.github.avbox.osc.ui.RuntimeActivity::class.java)) },
                     )
                 }
             }
-
-            SettingsGroup(title = null) {
+            12 -> SettingsGroup(title = null) {
+                SettingsRow("免责声明", onClick = { disclaimer = true })
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsRow(
                         title = stringResource(R.string.settings_about),
                         subtitle = stringResource(R.string.settings_about_subtitle),
                         iconRes = R.drawable.ic_settings_about,
                         onClick = { aboutSheet = true },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsRow(
-                        title = stringResource(R.string.media_badges_title),
-                        iconRes = R.drawable.ic_settings_play,
-                        onClick = { badgeSheet = true },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsRow(
-                        title = stringResource(R.string.backup_export),
-                        iconRes = R.drawable.ic_settings_api,
-                        onClick = { if (!backupBusy) exportBackup.launch("CatTV-backup.json") },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsRow(
-                        title = stringResource(R.string.backup_import),
-                        iconRes = R.drawable.ic_settings_api,
-                        onClick = { if (!backupBusy) importBackup.launch(arrayOf("application/json", "text/plain")) },
                     )
                 }
                 SettingsCard(SettingsCardPosition.LAST) {
@@ -404,10 +444,12 @@ fun SettingsPage(
                 }
             }
         }
+        if (section in 3..5) PlayControls(section)
+        if (section in listOf(3, 4, 6, 7)) PreferenceControls(section)
     }
-
     if (badgeSheet) MediaBadgeSettings { badgeSheet = false }
 
+    if (disclaimer) DisclaimerDialog { disclaimer = false }
     if (aboutSheet) {
         AboutSheet(versionName = versionName, onDismiss = { aboutSheet = false })
     }

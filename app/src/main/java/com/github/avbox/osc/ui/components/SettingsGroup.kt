@@ -1,6 +1,7 @@
 package com.github.avbox.osc.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -103,8 +104,8 @@ fun SettingsCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = shape ?: shapeFor(position),
-        color = color ?: MaterialTheme.colorScheme.cardContainer,
+        shape = shape ?: RoundedCornerShape(0.dp),
+        color = color ?: Color.Transparent,
     ) {
         Column(content = content)
     }
@@ -118,7 +119,7 @@ fun SettingsGroup(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         title?.let {
             Text(
@@ -128,7 +129,9 @@ fun SettingsGroup(
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
             )
         }
-        content()
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.cardContainer) {
+            Column(content = content)
+        }
     }
 }
 
@@ -157,11 +160,8 @@ fun SettingsRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leadingIconRes?.let { RowLeadingIcon(it, enabled) }
-        if (iconRes != null) {
-            SettingsIconBadge(iconRes, title)
-            Spacer(Modifier.width(16.dp))
-        }
+
+
         Column(modifier = Modifier.weight(1f)) {
             RowTitle(title = title, enabled = enabled)
             if (subtitle != null) {
@@ -223,7 +223,7 @@ fun SettingsSliderRow(
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            leadingIconRes?.let { RowLeadingIcon(it, enabled = true) }
+
             RowTitle(title = title, enabled = true, modifier = Modifier.weight(1f))
             if (valueText != null) {
                 Spacer(Modifier.width(16.dp))
@@ -303,7 +303,7 @@ fun SettingsSwitchRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leadingIconRes?.let { RowLeadingIcon(it, enabled) }
+
         Column(modifier = Modifier.weight(1f)) {
             RowTitle(title = title, enabled = enabled)
             if (subtitle != null) {
@@ -360,8 +360,18 @@ internal fun RowLeadingIcon(@DrawableRes iconRes: Int, enabled: Boolean) {
     Spacer(Modifier.width(RowLeadingIconGap))
 }
 
+internal val LocalSettingsTarget = androidx.compose.runtime.compositionLocalOf { "" }
+
 @Composable
 private fun RowTitle(title: String, enabled: Boolean, modifier: Modifier = Modifier) {
+    val focus = LocalSettingsTarget.current == title
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    androidx.compose.runtime.LaunchedEffect(focus) {
+        if (focus) {
+            androidx.compose.runtime.withFrameNanos { }
+            requester.bringIntoView()
+        }
+    }
     Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
@@ -370,7 +380,7 @@ private fun RowTitle(title: String, enabled: Boolean, modifier: Modifier = Modif
         } else {
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         },
-        modifier = modifier,
+        modifier = modifier.bringIntoViewRequester(requester).background(if (focus) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
     )
 }
 

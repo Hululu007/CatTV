@@ -30,8 +30,8 @@ import com.github.avbox.osc.util.SpiderStorageNotice
 class ConfigManageActivity : BaseActivity() {
 
     companion object {
-        fun start(context: Context) {
-            context.startActivity(Intent(context, ConfigManageActivity::class.java))
+        fun start(context: Context, mode: com.github.avbox.osc.ui.page.ConfigMode = com.github.avbox.osc.ui.page.ConfigMode.Vod) {
+            context.startActivity(Intent(context, ConfigManageActivity::class.java).putExtra("settingsMode", mode.name))
         }
     }
 
@@ -97,7 +97,7 @@ class ConfigManageActivity : BaseActivity() {
         findViewById<ComposeView>(R.id.compose_view).setContent {
             AVBoxTheme {
                 SheetHostScaffold {
-                    ConfigManageScreen(onNavigateBack = { leavePage() })
+                    ConfigManageScreen(initialMode = intent.getStringExtra("settingsMode"), onNavigateBack = { leavePage() })
                 }
             }
         }

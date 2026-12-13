@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -76,6 +77,7 @@ internal fun DetailContent(
         vm.seasonHintFor(info.name, currentFlag), episodeNumbers, info.reverseSort,
     )
     PrefetchEpisodeThumbnails(episodeMeta, playIndex)
+    val recommended by vm.recommendations.collectAsState()
     val collected by vm.collected.collectAsState()
     val followRecord by vm.follow.collectAsState()
     val description = remember(info.des) { removeHtmlTag(info.des) }
@@ -85,10 +87,18 @@ internal fun DetailContent(
     val displaySourceName = currentSource?.name ?: vm.firstsourceKey
     val heroRollPaused by vm.fullScreen.collectAsState()
 
+    val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
+    val foreground = if (whiteText) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides foreground) {
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = foreground, onSurfaceVariant = foreground, onBackground = foreground, onSecondaryContainer = foreground, onPrimaryContainer = foreground)) {
+    val sidePanel = adaptive().split && inlinePlayback
+    val tablet = adaptive().tablet
+    val showEpisodes = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    val showMore = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        modifier = Modifier.fillMaxSize().then(if (sidePanel) Modifier.statusBarsPadding() else Modifier),
+        contentPadding = PaddingValues(top = if (sidePanel) 54.dp else 0.dp, bottom = 32.dp),
     ) {
         item(key = "hero") {
             if (inlinePlayback) {
@@ -149,25 +159,52 @@ internal fun DetailContent(
                 onCollect = { vm.toggleCollect() },
                 onFollow = { followScheduleOpen = true },
                 vm = vm,
+                scrollOffset = { listState.firstVisibleItemScrollOffset },
                 rollPaused = heroRollPaused || listState.firstVisibleItemIndex > 0 || listState.isScrollInProgress,
             )
         }
 
         if (episodes.isNotEmpty()) {
-            item(key = "episodes") {
+            if (tablet) item(key = "toggle_episodes") {
+                androidx.compose.material3.TextButton(onClick = { showEpisodes.value = !showEpisodes.value }) {
+                    Text(if (showEpisodes.value) "收起选集与线路  ⌃" else "展开选集与线路  ⌄")
+                }
+            }
+            if (!tablet || showEpisodes.value) item(key = "episodes") {
                 EpisodeRow(vm, info, episodes, playIndex, currentFlag, episodeNumbers, episodeMeta, episodeCover) {
                     DetailSelectionControls(activity, vm, displaySourceName, flags.map { it.name.orEmpty() }, currentFlag.orEmpty())
                 }
             }
         }
 
-        item(key = "tmdb_info") {
+        if (tablet) item(key = "toggle_more") {
+            androidx.compose.material3.TextButton(onClick = { showMore.value = !showMore.value }) {
+                Text(if (showMore.value) "收起演职员  ⌃" else "展开演职员  ⌄")
+            }
+        }
+        if (!tablet || showMore.value) item(key = "tmdb_info") {
             TmdbCastSection(vm, info.name, info.en, info.year, info.actor)
         }
 
-        item(key = "tmdb_genres") {
-            TmdbGenreSection(vm, info.name, info.en, info.year)
+        if (recommended.isNotEmpty()) item(key = "recommendations", contentType = "recommendations") {
+            Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                Text(stringResource(R.string.detail_recommendations), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(recommended, key = { _, hit -> "${hit.mediaType}:${hit.id}" }, contentType = { _, _ -> "recommendation" }) { _, hit ->
+                        com.github.avbox.osc.ui.components.PressableCard(onClick = {
+                            activity.startActivity(android.content.Intent(activity, SearchActivity::class.java).putExtra("title", hit.title))
+                        }, modifier = Modifier.width(120.dp)) {
+                            Column {
+                                com.github.avbox.osc.ui.components.VodPoster(name = hit.title, pic = com.github.avbox.osc.util.TmdbImages.imageUrl(hit.posterPath, false), resolveTmdb = false,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)))
+                                Text(hit.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 6.dp))
+                            }
+                        }
+                    }
+                }
+            }
         }
+
     }
 
     if (followScheduleOpen) {
@@ -178,6 +215,8 @@ internal fun DetailContent(
             onDismissRequest = { followScheduleOpen = false },
             onSave = { days, hour -> vm.saveFollow(days, hour) },
         )
+    }
+    }
     }
 }
 

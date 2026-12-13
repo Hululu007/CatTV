@@ -51,8 +51,17 @@ object SubtitleHelper {
             KV.put(KVKeys.SUBTITLE_EXO_POSITION, value)
         }
 
+    var horizontalPosition: Float
+        get() = KV.get("subtitle_horizontal_percent", 0f)
+        set(value) { KV.put("subtitle_horizontal_percent", value.coerceIn(-40f, 40f)) }
+    var verticalPosition: Float
+        get() = KV.get("subtitle_vertical_percent", 0f)
+        set(value) { KV.put("subtitle_vertical_percent", value.coerceIn(-40f, 40f)) }
+
     @JvmStatic
     fun reset() {
+        horizontalPosition = 0f
+        verticalPosition = 0f
         KV.delete(KVKeys.SUBTITLE_TEXT_SIZE)
         KV.delete(KVKeys.SUBTITLE_TIME_DELAY)
         KV.delete(KVKeys.SUBTITLE_TEXT_STYLE)

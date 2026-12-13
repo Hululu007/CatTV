@@ -197,8 +197,42 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         ))
     }
 
+    internal suspend fun resolveSkipSegments(durationMs: Long): List<com.github.avbox.osc.player.SkipSegment> {
+        val info = vodUi.value?.info ?: return emptyList()
+        val detail = tmdbDetail.value ?: return emptyList()
+        if (tmdbDetailKey?.firstOrNull() != info.name) return emptyList()
+        val type = detail.mediaType ?: return emptyList()
+        val episode = info.seriesMap?.get(info.playFlag)?.getOrNull(info.playIndex)
+        val number = com.github.avbox.osc.data.EpisodeMatcher.extractEpisodeNumber(episode?.name).takeIf { it > 0 }
+        val season = seasonHintFor(info.name, info.playFlag)
+        return com.github.avbox.osc.api.IntroDbApi.segments(detail.tmdbId, type, durationMs, season, number)
+    }
+
+    private val _recommendations = MutableStateFlow<List<com.github.avbox.osc.bean.TmdbSearchHit>>(emptyList())
+    val recommendations = _recommendations.asStateFlow()
+    private var recommendationsJob: kotlinx.coroutines.Job? = null
+
+    private fun loadRecommendations(detail: TmdbDetail) {
+        recommendationsJob?.cancel()
+        _recommendations.value = emptyList()
+        val type = detail.mediaType ?: return
+        if (detail.tmdbId <= 0) return
+        recommendationsJob = viewModelScope.launch {
+            try {
+                val results = TmdbPoster.recommendations(type, detail.tmdbId)
+                _recommendations.value = results.filter { it.id != detail.tmdbId || it.mediaType != type }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.e("Recommendations could not be loaded: " + error.javaClass.simpleName)
+            }
+        }
+    }
+
     fun ensureTmdbDetail(name: String?, altName: String?, year: Int) {
         if (name.isNullOrBlank()) {
+            recommendationsJob?.cancel()
+            _recommendations.value = emptyList()
             detailRatingsJob?.cancel()
             _tmdbDetail.value = null
             _mdbListRatings.value = emptyMap()
@@ -210,6 +244,8 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         val key = listOf(name, altName, year, epoch, mdbListKey)
         if (tmdbDetailKey == key) return
         tmdbDetailKey = key
+        recommendationsJob?.cancel()
+        _recommendations.value = emptyList()
         val cached = TmdbPoster.cachedDetail(name, year, altName)
         _tmdbDetail.value = cached
         detailRatingsJob?.cancel()
@@ -218,6 +254,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             val resolved = cached ?: TmdbPoster.resolveDetail(name, year, altName)
             if (tmdbDetailKey != key || resolved == null) return@launch
             _tmdbDetail.value = resolved
+            loadRecommendations(resolved)
             val ratings = MdbListRatings.ratings(resolved.tmdbId, resolved.mediaType, mdbListKey)
             if (tmdbDetailKey == key) _mdbListRatings.value = ratings.orEmpty()
         }
@@ -269,6 +306,44 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
                 )
                 if (tmdbEpisodeMetaKey == key) _tmdbEpisodeMeta.value = resolved
             }
+        }
+    }
+
+    private val _customHeroPoster = MutableStateFlow<Pair<String, String>?>(null)
+    val customHeroPoster = _customHeroPoster.asStateFlow()
+    private var customHeroPosterJob: kotlinx.coroutines.Job? = null
+    private val _posterChoices = MutableStateFlow<List<com.github.avbox.osc.bean.TmdbPosterChoice>>(emptyList())
+    val posterChoices = _posterChoices.asStateFlow()
+    private var posterChoicesJob: kotlinx.coroutines.Job? = null
+
+    fun loadPosterChoices(mediaType: String?, id: Int, season: Int?) {
+        posterChoicesJob?.cancel()
+        _posterChoices.value = emptyList()
+        if (id <= 0 || mediaType.isNullOrBlank()) return
+        posterChoicesJob = viewModelScope.launch {
+            _posterChoices.value = TmdbPoster.posterChoices(mediaType, id, season)
+        }
+    }
+
+    fun loadCustomHeroPoster(mediaType: String?, id: Int, backdrop: Boolean) {
+        customHeroPosterJob?.cancel()
+        _customHeroPoster.value = null
+        if (id <= 0 || mediaType.isNullOrBlank()) return
+        val key = "custom_hero_${mediaType}_${id}_$backdrop"
+        customHeroPosterJob = viewModelScope.launch {
+            val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KV.get(key, "") }
+            _customHeroPoster.value = key to path
+        }
+    }
+
+    fun chooseCustomHeroPoster(mediaType: String?, id: Int, backdrop: Boolean, path: String) {
+        if (id <= 0 || mediaType.isNullOrBlank()) return
+        customHeroPosterJob?.cancel()
+        val key = "custom_hero_${mediaType}_${id}_$backdrop"
+        customHeroPosterJob = viewModelScope.launch {
+            val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KV.put(key, path) }
+            if (saved) _customHeroPoster.value = key to path
+            else com.github.avbox.osc.util.AppLog.e("Custom poster could not be saved")
         }
     }
 
@@ -377,11 +452,6 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     )
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
 
-    private val _finishEvent = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
-    val finishEvent: SharedFlow<Unit> = _finishEvent.asSharedFlow()
 
     private val playbackCommandChannel = Channel<PlaybackCommand>(Channel.BUFFERED)
     val playbackCommands: Flow<PlaybackCommand> = playbackCommandChannel.receiveAsFlow()
@@ -894,10 +964,9 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         if (isSourceErrorMsg(msg)) {
             if (rollbackManualSwitch(msg)) return
             if (fallbackToPreviousTarget(msg)) return
-            AppLog.i("echo-detail-finish reason=source-msg msg=$msg key=$sourceKey id=$vodId")
-            resetEngineState(keepChips = false)
-            _toastEvent.tryEmit(msg)
-            _finishEvent.tryEmit(Unit)
+            cancelDetailTimeout()
+            resetEngineState(keepChips = true)
+            enterEmpty(msg)
             return
         }
         if (retryDetailOnce("empty-detail")) return

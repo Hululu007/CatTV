@@ -517,7 +517,7 @@ class DetailActivity : BaseActivity(), PageHost {
                     if (orientation in 0..20 || orientation in 160..200 || orientation in 340..359) landscapeTiltHandled = false
                     return
                 }
-                if (landscapeTiltHandled) return
+                if (landscapeTiltHandled || resources.configuration.run { Adaptive(screenWidthDp, screenHeightDp, LayoutPreference.mode).tablet }) return
                 if (!com.github.avbox.osc.player.state.PlaybackSettingsState.config.rotateAutoFullscreen) return
                 if (!vm.inlinePlayback.value || isFullBox() || isInPictureInPictureMode) return
                 landscapeTiltHandled = true

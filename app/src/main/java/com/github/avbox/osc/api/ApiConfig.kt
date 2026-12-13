@@ -242,7 +242,7 @@ class ApiConfig private constructor() {
         sourceBeanList = siteMap
         val firstSite = firstVisibleSite(sites)
         if (sourceBeanList.size > 0) {
-            val home = KV.get(KVKeys.HOME_API, "")
+            val home = KV.get(KVKeys.HOME_API + ":" + KV.get(KVKeys.API_URL, ""), KV.get(KVKeys.HOME_API, ""))
             val sh = getSource(home)
             if (sh == null) {
                 assert(firstSite != null)
@@ -814,6 +814,7 @@ class ApiConfig private constructor() {
     fun setSourceBean(sourceBean: SourceBean) {
         this.homeSource = sourceBean
         KV.put(KVKeys.HOME_API, sourceBean.key)
+        KV.put(KVKeys.HOME_API + ":" + KV.get(KVKeys.API_URL, ""), sourceBean.key)
     }
 
     fun setDefaultParse(parseBean: ParseBean) {

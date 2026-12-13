@@ -32,17 +32,35 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
     override val stateFlow: StateFlow<PlayState> get() = state.state
 
     override fun initPlayer() {
+        if (mpv != null) return
         try {
             initializeNativePlayer()
         } catch (error: LinkageError) {
-            AppLog.e("MPV", error)
-            state.onError()
-            playerEventListener?.onError()
+            initializationFailed(error)
         } catch (error: RuntimeException) {
-            AppLog.e("MPV", error)
-            state.onError()
-            playerEventListener?.onError()
+            initializationFailed(error)
         }
+    }
+
+    private fun initializationFailed(error: Throwable) {
+        AppLog.e("MPV initialization failed", error)
+        val instance = mpv
+        mpv = null
+        generation++
+        activeLoad = false
+        requestedPlay = false
+        val listener = observer
+        observer = null
+        if (instance != null) {
+            NativeResourceCleanup.run(
+                { if (listener != null) instance.removeObserver(listener) },
+                { instance.detachSurface() },
+                { instance.destroy() },
+            ).forEach { AppLog.e("MPV failed initialization cleanup", it) }
+        }
+        state.onError()
+        signal()
+        playerEventListener?.onError()
     }
 
     private fun initializeNativePlayer() {
@@ -201,12 +219,15 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
         generation++
         val instance = mpv
         mpv = null
-        if (instance != null) {
-            observer?.let(instance::removeObserver)
-            instance.detachSurface()
-            instance.destroy()
-        }
+        val listener = observer
         observer = null
+        if (instance != null) {
+            NativeResourceCleanup.run(
+                { if (listener != null) instance.removeObserver(listener) },
+                { instance.detachSurface() },
+                { instance.destroy() },
+            ).forEach { AppLog.e("MPV release cleanup", it) }
+        }
         state.onReset()
     }
     override val currentPosition get() = ((mpv?.getPropertyDouble("time-pos") ?: 0.0) * 1000).toLong()

@@ -41,14 +41,34 @@ fun VodCard(
             ) {
                 Box(modifier = Modifier.aspectRatio(if (style == VodCardStyle.Wide || style == VodCardStyle.Landscape) 16f / 9f else 2f / 3f)) {
                     VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey, tmdbCacheOnly = true, altName = video.en)
-                    RatingBadge(video, Modifier.align(Alignment.TopEnd))
+                    val note = ratingBadgeText(video.note)
+                    if (note != null) {
+                        val score = note.toFloatOrNull()?.let { it > 0f && it <= 10f } == true
+                        if (score) {
+                            RatingBadge(video, Modifier.align(Alignment.TopEnd))
+                        } else {
+                            Text(
+                                text = note,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.align(Alignment.BottomStart)
+                                    .fillMaxWidth()
+                                    .background(Color.Black.copy(alpha = .68f))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
             if (LocalCardPresentation.current.title) Text(
                 text = video.name ?: "",
-                style = if (style == VodCardStyle.Stacked) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                style = if (style == VodCardStyle.Stacked) MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = if (style == VodCardStyle.Stacked) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (style != VodCardStyle.Stacked) TextAlign.Start else TextAlign.Center,
                 modifier = Modifier
@@ -120,12 +140,13 @@ private fun RatingBadge(video: Movie.Video, modifier: Modifier = Modifier) {
     Text(
         text = badge,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = Color.White,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .padding(8.dp)
+            .padding(5.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+            .background(Color.Black.copy(alpha = .68f))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }

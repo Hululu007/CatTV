@@ -24,6 +24,8 @@ class MovieSort : Serializable {
         var id: String? = null
         @JvmField
         var name: String? = null
+        var topicLogo: String? = null
+        var topicCover: String? = null
         @JvmField
         var sort: Int = -1
         @JvmField

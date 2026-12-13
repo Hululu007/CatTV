@@ -40,7 +40,10 @@ internal fun HomeCardCollection(layout: Int, videos: List<Movie.Video>, progress
     when (layout) {
         0, 1 -> LazyRow(contentPadding = PaddingValues(horizontal = edgePadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(videos, key = { index, _ -> itemKeys[index] }, contentType = { _, _ -> layout }) { _, video ->
-                VodCard(video, { onClick(video) }, { onLongClick(video) }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)).width((if (layout == 0) 128.dp else 256.dp) * presentation.scale), if (layout == 0) VodCardStyle.Portrait else VodCardStyle.Landscape)
+                VodCard(video, { onClick(video) }, { onLongClick(video) }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)).width(if (layout == 0 && com.github.avbox.osc.ui.HomePosterPreference.count > 0)
+                    com.github.avbox.osc.ui.homePosterWidth(com.github.avbox.osc.ui.adaptive().width.toFloat(),
+                        edgePadding.value, 14f, com.github.avbox.osc.ui.HomePosterPreference.count).dp
+                    else (if (com.github.avbox.osc.ui.adaptive().tablet) com.github.avbox.osc.ui.adaptive().card(layout != 0).dp else if (layout == 0) 128.dp else 256.dp) * presentation.scale), if (layout == 0) VodCardStyle.Portrait else VodCardStyle.Landscape)
             }
         }
         6 -> LazyRow(contentPadding = PaddingValues(horizontal = edgePadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

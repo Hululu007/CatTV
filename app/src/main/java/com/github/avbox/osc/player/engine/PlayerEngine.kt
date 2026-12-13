@@ -133,6 +133,41 @@ class PlayerEngine(
     private var pictureHdrSource = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val firstFrameWatchdog = FirstFrameWatchdog()
+    private var firstFrameHandler: Handler? = null
+    private val firstFrameCheck = object : Runnable {
+        override fun run() {
+            val exo = internalPlayer ?: return
+            val format = exo.videoFormat ?: getSelectedVideoFormat()
+            if (!firstFrameWatchdog.awaitingFrame || !exo.isPlaying ||
+                format?.sampleMimeType?.startsWith("video/") != true ||
+                !outputSurfacePresent || videoOutputInvalid || videoRenderersDisabled) {
+                firstFrameWatchdog.resetWindow()
+                if (firstFrameWatchdog.awaitingFrame && exo.isPlaying && outputSurfacePresent &&
+                    !videoOutputInvalid && !videoRenderersDisabled && exo.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }) {
+                    firstFrameHandler?.postDelayed(this, 1000)
+                }
+                return
+            }
+            if (firstFrameWatchdog.timedOut(
+                    android.os.SystemClock.elapsedRealtime(), exo.currentPosition, exo.isPlaying,
+                    format?.sampleMimeType?.startsWith("video/") == true,
+                    outputSurfacePresent && !videoOutputInvalid && !videoRenderersDisabled,
+                )) {
+                AppLog.e("echo-player-first-frame-timeout: mime=${format?.sampleMimeType} codecs=${format?.codecs} size=${format?.width}x${format?.height} position=${exo.currentPosition}")
+                exo.pause()
+                handlePlayerError(PlaybackException("Video first-frame timeout", FirstFrameTimeoutException(), PlaybackException.ERROR_CODE_DECODING_FAILED))
+                return
+            }
+            firstFrameHandler?.postDelayed(this, 1000)
+        }
+    }
+    private fun scheduleFirstFrameCheck() {
+        firstFrameHandler?.removeCallbacks(firstFrameCheck)
+        if (internalPlayer?.isPlaying == true && firstFrameWatchdog.awaitingFrame) {
+            firstFrameHandler?.postDelayed(firstFrameCheck, 1000)
+        } else firstFrameWatchdog.resetWindow()
+    }
     private var lastOutputWidth = 0
     private var lastOutputHeight = 0
     private var pendingOutputWidth = 0
@@ -213,6 +248,7 @@ class PlayerEngine(
             trackSelection.loadDefaultSubtitleTrackBeforeReady()
             reportVideoSizeFromTracks(tracks)
             reportAudioFormat(tracks)
+            scheduleFirstFrameCheck()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -224,6 +260,7 @@ class PlayerEngine(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            scheduleFirstFrameCheck()
             kernelSignalListener?.invoke()
         }
 
@@ -264,6 +301,8 @@ class PlayerEngine(
         }
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+            firstFrameWatchdog.rendered()
+            firstFrameHandler?.removeCallbacks(firstFrameCheck)
             AppLog.i("echo-player-first-frame: renderTimeMs=$renderTimeMs")
         }
 
@@ -308,7 +347,10 @@ class PlayerEngine(
             config.videoCodecObserver,
         )
         factory.setEnableDecoderFallback(true)
-        factory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        factory.setExtensionRendererMode(
+            if (com.github.avbox.osc.player.core.CodecPreferences.preferSoftwareDecode) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
+        )
         val renderersFactory = factory
         audioRenderersFactory = renderersFactory
         renderersFactory.forceDisableMediaCodecAsynchronousQueueing()
@@ -319,10 +361,11 @@ class PlayerEngine(
         val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
         val profile = AdaptiveBufferProfile.forDevice(manager?.memoryClass ?: 256, manager?.isLowRamDevice == true)
         val loadControl = DefaultLoadControl.Builder().apply {
+            // High bitrate remux streams can exhaust the heap before the time target.
+            setTargetBufferBytes(profile.bytes)
+            setPrioritizeTimeOverSizeThresholds(false)
             if (config.adaptiveBuffering && bufferTimes == PlayerEngineConfig.DEFAULT_BUFFER_TIMES) {
                 setBufferDurationsMs(profile.minMs, profile.maxMs, profile.startMs, profile.resumeMs)
-                setTargetBufferBytes(profile.bytes)
-                setPrioritizeTimeOverSizeThresholds(true)
                 AppLog.i("echo-player-buffer-profile: $profile")
             } else {
                 setBufferDurationsMs(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS * bufferTimes, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS * bufferTimes, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
@@ -402,6 +445,7 @@ class PlayerEngine(
     }
 
     private fun resetSessionFlags() {
+        firstFrameWatchdog.reset()
         retriedAsHls = false
         retriedAsBdav = false
         videoEffectsOpen = false
@@ -464,6 +508,8 @@ class PlayerEngine(
         exo.setMediaSource(source, start)
         startPositionApplied = true
         exo.prepare()
+        firstFrameHandler?.removeCallbacks(firstFrameCheck)
+        firstFrameHandler = Handler(exo.applicationLooper).also { it.postDelayed(firstFrameCheck, 1000) }
         return true
     }
 
@@ -480,6 +526,8 @@ class PlayerEngine(
     }
 
     fun stop() {
+        firstFrameHandler?.removeCallbacks(firstFrameCheck)
+        firstFrameWatchdog.resetWindow()
         internalPlayer?.stop()
     }
 
@@ -534,6 +582,7 @@ class PlayerEngine(
     }
 
     fun reset() {
+        firstFrameHandler?.removeCallbacks(firstFrameCheck)
         internalPlayer?.let {
             it.stop()
             it.clearMediaItems()
@@ -542,6 +591,8 @@ class PlayerEngine(
     }
 
     fun release() {
+        firstFrameHandler?.removeCallbacks(firstFrameCheck)
+        firstFrameHandler = null
         internalPlayer?.let {
             it.removeListener(engineListener)
             it.removeAnalyticsListener(analyticsListener)
@@ -645,15 +696,18 @@ class PlayerEngine(
         get() = internalPlayer?.playbackState ?: Player.STATE_IDLE
 
     fun setVideoSurface(surface: Surface?) {
+        firstFrameWatchdog.resetWindow()
         val invalid = surface == null || !surface.isValid
         AppLog.i(
             "echo-surface-bind: valid=" + (surface != null && surface.isValid)
                 + " invalid=" + invalid + " disabled=" + videoRenderersDisabled,
         )
+        if (!invalid && !outputSurfacePresent) firstFrameWatchdog.reset()
         internalPlayer?.setVideoSurface(surface)
         outputSurfacePresent = !invalid
         setVideoOutputInvalid(invalid)
         resendPendingOutputResolution()
+        scheduleFirstFrameCheck()
     }
 
     private fun resendPendingOutputResolution() {
@@ -666,12 +720,14 @@ class PlayerEngine(
     }
 
     fun clearVideoOutput() {
+        firstFrameWatchdog.resetWindow()
         internalPlayer?.clearVideoSurface()
         outputSurfacePresent = false
         setVideoOutputInvalid(true)
     }
 
     fun detachVideoSurface() {
+        firstFrameWatchdog.resetWindow()
         internalPlayer?.clearVideoSurface()
         outputSurfacePresent = false
         AppLog.i("echo-exo-detach-surface: renderers kept")
@@ -1009,7 +1065,7 @@ class PlayerEngine(
 
     private fun handlePlayerError(error: PlaybackException) {
         val codeName = error.errorCodeName
-        lastErrorKindValue = classifyError(codeName)
+        lastErrorKindValue = classifyPlaybackError(error)
         lastErrorTrackKindValue = classifyTrackKind(error)
         lastErrorFormatIdValue = (error as? ExoPlaybackException)?.rendererFormat?.id
         lastErrorCodeNameValue = codeName
@@ -1093,7 +1149,15 @@ class PlayerEngine(
 
         @JvmStatic
         fun classifyTrackKind(error: PlaybackException): Int =
-            classifyTrackKind((error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType)
+            if (hasDolbyConversionFailure(error)) ERROR_TRACK_VIDEO
+            else classifyTrackKind((error as? ExoPlaybackException)?.rendererFormat?.sampleMimeType)
+
+        @JvmStatic
+        fun classifyPlaybackError(error: PlaybackException): Int =
+            if (hasDolbyConversionFailure(error)) ERROR_KIND_DECODE else classifyError(error.errorCodeName)
+
+        private fun hasDolbyConversionFailure(error: Throwable): Boolean =
+            generateSequence(error) { it.cause }.take(8).any { it is DolbyVisionSampleException || it is FirstFrameTimeoutException }
 
         @JvmStatic
         fun classifyTrackKind(mimeType: String?): Int = when {

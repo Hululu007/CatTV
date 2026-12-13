@@ -8,10 +8,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +94,7 @@ private val FlatPageScrimStops = arrayOf(
 @Composable
 fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     val menuContext = LocalContext.current
+    val dual by com.github.avbox.osc.util.HomeSettings.dualAtmosphere.collectAsState()
     val pageState by vm.pageState.collectAsState()
     val full by vm.fullScreen.collectAsState()
     val rotating by vm.rotating.collectAsState()
@@ -117,7 +123,8 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 }
     }
     val configuration = LocalConfiguration.current
-    val flatHero = flatHeroLayout(
+    val layout = adaptive()
+    val flatHero = !layout.tablet && flatHeroLayout(
         configuration.smallestScreenWidthDp,
         configuration.screenWidthDp,
         configuration.screenHeightDp,
@@ -129,7 +136,11 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     var slideWidthPx by remember { mutableFloatStateOf(0f) }
 
     val container = activity.playContainer
-    val inlinePlayer = inlinePlayback && !full && !fullBox && !inTransition && !isLandscapeNow
+    val inlinePlayer = inlinePlayback && !full && !fullBox && !inTransition && (!isLandscapeNow || layout.tablet)
+    val inPictureInPicture = activity.isPictureInPictureUi
+    val splitPlayer = inlinePlayer && layout.split && !inPictureInPicture
+    val open = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    val fraction = if (splitPlayer && open.value) .62f else 1f
     LaunchedEffect(heroGone, flatHero, inlinePlayer) {
         activity.setStatusBarIconsLight(heroGone && !flatHero && !inlinePlayer)
     }
@@ -143,7 +154,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
     LaunchedEffect(inlinePlayback) {
         if (inlinePlayback) listState.scrollToItem(0)
     }
-    val inPictureInPicture = activity.isPictureInPictureUi
+    
     val scope = rememberCoroutineScope()
     var backdropPic by remember { mutableStateOf("") }
     var backdropSeed by remember { mutableStateOf<Int?>(null) }
@@ -254,11 +265,6 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        vm.finishEvent.collect {
-            activity.finish()
-        }
-    }
 
     val pageBackdrop = rememberLayerBackdrop(onDraw = { drawContent() })
     MaterialTheme(colorScheme = colorScheme) {
@@ -299,7 +305,18 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                     FlatScrollScrim(progress = { heroProgress })
                 }
             } else if (!inPictureInPicture) {
-                PosterBackdrop(
+                if (dual && com.github.avbox.osc.ui.components.homeHeroBackdropSupported) {
+                    com.github.avbox.osc.ui.components.AmbientPoster(
+                        pic = backdropSource,
+                        fallback = pendingPic,
+                        modifier = Modifier.layerBackdrop(pageBackdrop),
+                    ) { image ->
+                        if (backdropSeed == null) scope.launch {
+                            val seed = withContext(Dispatchers.Default) { ImagePalette.seedOf(image) }
+                            if (seed != null && backdropSeed == null) backdropSeed = seed
+                        }
+                    }
+                } else PosterBackdrop(
                     pic = backdropSource,
                     modifier = Modifier.layerBackdrop(pageBackdrop),
                     surfaceOpacity = 0.64f,
@@ -337,14 +354,17 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                                     retryText = "",
                                     modifier = Modifier.weight(1f),
                                 )
+                                androidx.compose.material3.TextButton(onClick = { vm.retry() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                                    androidx.compose.material3.Text("重试")
+                                }
                                 SourceSection(vm, currentSourceName = null)
                             }
                         }
 
                         is DetailViewModel.PageState.Ready -> {
                             CompositionLocalProvider(LocalTopBarGlassBackdrop provides pageBackdrop) {
-                                Column {
-                                if (inlinePlayer) {
+                                Column(Modifier.padding(start = if (splitPlayer) configuration.screenWidthDp.dp * .62f else 0.dp)) {
+                                if (inlinePlayer && !splitPlayer) {
                                     Box(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().aspectRatio(16f / 9f))
                                 }
                                 DetailContent(
@@ -374,7 +394,7 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                 Box(
                     modifier = Modifier
                         .then(if (inlinePlayer && !inPictureInPicture) {
-                            Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().aspectRatio(16f / 9f)
+                            if (splitPlayer) Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.Black).statusBarsPadding() else Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().aspectRatio(16f / 9f)
                         } else Modifier.fillMaxSize())
                         .offset {
                             IntOffset(if (inPictureInPicture || inlinePlayer) 0 else ((1f - slideProgress()) * slideWidthPx).toInt(), 0)
@@ -393,6 +413,17 @@ fun DetailScreen(activity: DetailActivity, vm: DetailViewModel) {
                 }
             }
 
+            if (fullBox && !inPictureInPicture && container != null) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 110.dp)) {
+                    DetailSkipPrompt(vm, container)
+                }
+            }
+            if (splitPlayer) {
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = { open.value = !open.value },
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+                ) { androidx.compose.material3.Text(if (open.value) "收起" else "选集") }
+            }
             if (!inPictureInPicture) container?.uiState()?.let { PlayerCastOverlay(it) }
 
             if (!inPictureInPicture && inTransition) {
@@ -435,4 +466,71 @@ private fun FlatScrollScrim(progress: () -> Float) {
                 ),
             ),
     )
+}
+
+@Composable
+private fun DetailSkipPrompt(vm: DetailViewModel, container: com.github.avbox.osc.ui.player.PlayContainer) {
+    val state = container.uiState()
+    val vod by vm.vodUi.collectAsState()
+    val detail by vm.tmdbDetail.collectAsState()
+    val info = vod?.info
+    val duration = state.duration
+    val settings by com.github.avbox.osc.util.SmartSkipSettings.config.collectAsState()
+    var segments by remember { mutableStateOf(emptyList<com.github.avbox.osc.player.SkipSegment>()) }
+    var dismissed by remember { mutableStateOf(emptySet<com.github.avbox.osc.player.SkipSegment>()) }
+    LaunchedEffect(info?.id, info?.sourceKey, info?.playFlag, info?.playIndex, detail?.tmdbId, duration, settings.intro, settings.outro) {
+        segments = emptyList()
+        dismissed = emptySet()
+        if (duration > 0 && (settings.intro || settings.outro)) segments = vm.resolveSkipSegments(duration.toLong()).filter {
+            if (it.kind == com.github.avbox.osc.player.SkipSegmentKind.INTRO) settings.intro else settings.outro
+        }
+    }
+    LaunchedEffect(segments, duration) {
+        container.updateSkipMarkers(if (duration > 0) segments.map { it.startMs.toFloat() / duration to it.endMs.toFloat() / duration } else emptyList())
+    }
+    androidx.compose.runtime.DisposableEffect(container) {
+        onDispose { container.updateSkipMarkers(emptyList()) }
+    }
+    val active = com.github.avbox.osc.player.SkipSegmentPolicy.active(segments, state.position.toLong())
+    val automatic = active?.let { if (it.kind == com.github.avbox.osc.player.SkipSegmentKind.INTRO) settings.autoIntro else settings.autoOutro } == true
+    LaunchedEffect(active, automatic, state.playState) {
+        if (active != null && automatic && active !in dismissed && state.playState == com.github.avbox.osc.player.core.PlayState.PLAYING) {
+            dismissed = dismissed + active
+            container.seekFromMediaSession(active.endMs)
+        }
+    }
+    if (active != null && !automatic && settings.prompts && active !in dismissed && !state.locked && !state.overlayPanelOpen) {
+        val progress = ((state.position.toLong() - active.startMs).toFloat() /
+            (active.endMs - active.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val fill by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = progress,
+            animationSpec = androidx.compose.animation.core.tween(220),
+            label = "skipProgress",
+        )
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Surface(
+                onClick = { container.seekFromMediaSession(active.endMs) },
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = Color.Black.copy(alpha = .58f),
+            ) {
+                Box(Modifier.drawBehind {
+                    drawRect(Color.White.copy(alpha = .24f), size = size.copy(width = size.width * fill))
+                }.padding(horizontal = 24.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Text(
+                        stringResource(if (active.kind == com.github.avbox.osc.player.SkipSegmentKind.INTRO) R.string.player_skip_intro else R.string.player_skip_outro),
+                        color = Color.White, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            androidx.compose.material3.IconButton(onClick = { dismissed = dismissed + active }) {
+                Box(Modifier.size(32.dp).background(Color.Black.copy(alpha = .58f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.ui.res.painterResource(R.drawable.player_ic_close),
+                        stringResource(R.string.player_skip_dismiss), Modifier.size(18.dp), tint = Color.White,
+                    )
+                }
+            }
+        }
+    }
 }

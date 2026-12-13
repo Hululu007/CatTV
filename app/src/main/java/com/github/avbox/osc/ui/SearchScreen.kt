@@ -91,7 +91,7 @@ fun SearchScreen(vm: SearchViewModel = rememberSearchViewModel()) {
         lookupCollected = vm::isVideoCollected,
         onCollectToggle = vm::toggleVideoCollect,
     )
-    var resultLayout by remember { mutableStateOf(if (sourcePicker) SearchSettingsState.SearchLayout.Horizontal else SearchSettingsState.resultLayout) }
+    val resultLayout = SearchSettingsState.resultLayout
 
     LaunchedEffect(query) {
         val t = query.trim()
@@ -123,7 +123,7 @@ fun SearchScreen(vm: SearchViewModel = rememberSearchViewModel()) {
         titleContent = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SearchField(query = query, onQueryChange = { query = it }, onSearch = { submit(query) }, modifier = Modifier.weight(1f), trailing = {
-                    LayoutSwitchAction(selected = resultLayout, onSelect = { resultLayout = it; SearchSettingsState.resultLayout = it })
+                    LayoutSwitchAction(selected = resultLayout, onSelect = { SearchSettingsState.resultLayout = it })
                 })
                 FilterChip(selected = exactMatch, onClick = { selectedSource = null; vm.setExactMatch(!exactMatch) }, label = { Text(stringResource(R.string.search_strict_short)) })
             }

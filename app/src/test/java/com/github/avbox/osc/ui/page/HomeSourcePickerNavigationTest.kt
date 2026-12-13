@@ -20,11 +20,16 @@ class HomeSourcePickerNavigationTest {
         Robolectric.buildActivity(Activity::class.java).setup().use { owner ->
             val activity = owner.get()
             val video = Movie.Video().apply { name = "同名影片"; id = "room-1"; sourceKey = "source-a" }
-            activity.dispatchHomeCardClick(video)
+            activity.dispatchHomeCardClick(video, searchOnly = { it == "source-a" })
             val picker = Shadows.shadowOf(activity).nextStartedActivity
             assertEquals(SearchActivity::class.java.name, picker.component?.className)
             assertEquals("同名影片", picker.getStringExtra("title"))
             assertTrue(picker.getBooleanExtra("sourcePicker", false))
+            activity.dispatchHomeCardClick(video, searchOnly = { false })
+            val direct = Shadows.shadowOf(activity).nextStartedActivity
+            assertEquals(DetailActivity::class.java.name, direct.component?.className)
+            assertEquals("source-a", direct.getStringExtra("sourceKey"))
+            assertEquals("room-1", direct.getStringExtra("id"))
             activity.openVodCardOrDetail(video)
             val detail = Shadows.shadowOf(activity).nextStartedActivity
             assertEquals(DetailActivity::class.java.name, detail.component?.className)

@@ -246,6 +246,16 @@ class TmdbApiTest {
     }
 
     @Test
+    fun parseImagePaths_prefersCleanHighResolutionPosters() {
+        val json = """{"posters":[
+            {"file_path":"/text.jpg","iso_639_1":"en","width":2000,"vote_average":10},
+            {"file_path":"/small.jpg","iso_639_1":null,"width":500,"vote_average":9},
+            {"file_path":"/large.jpg","iso_639_1":null,"width":1280,"vote_average":6}
+        ]}"""
+        assertEquals(listOf("/large.jpg", "/small.jpg"), TmdbApi.parseImagePaths(json))
+    }
+
+    @Test
     fun parseImagePaths_sortsByVoteAndKeepsFilePaths() {
         val json = """
             {"posters":[

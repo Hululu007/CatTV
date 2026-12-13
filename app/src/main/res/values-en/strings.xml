@@ -772,4 +772,26 @@
     <string name="mpv_decode_software">Software decoding</string>
     <string name="mpv_cache">MPV cache limit</string>
     <string name="mpv_settings_next_play">MPV options apply the next time playback starts</string>
+    <string name="settings_smart_skip">Smart intro and credits skipping</string>
+    <string name="settings_smart_skip_intro">Detect intros</string>
+    <string name="settings_smart_skip_outro">Detect credits</string>
+    <string name="settings_smart_skip_auto_intro">Automatically skip intros</string>
+    <string name="settings_smart_skip_auto_outro">Automatically skip credits</string>
+    <string name="settings_smart_skip_prompts">Show skip prompts</string>
+    <string name="poster_portrait">Portrait</string>
+    <string name="poster_backdrop">Backdrop</string>
+    <string name="poster_language_all">All languages</string>
+    <string name="poster_textless">Textless</string>
+    <string name="poster_chinese">Chinese</string>
+    <string name="poster_original">Original language</string>
+    <string name="poster_series">Series</string>
+    <string name="poster_season">Season %1$d</string>
+    <string name="poster_no_matching">No matching posters</string>
+    <string name="home_art_titles">Film logo titles</string>
+    <string name="home_dual_atmosphere">Dual-layer atmosphere background</string>
+    <string name="control_size_search">Search button size</string>
+    <string name="control_size_search_icon">Search icon size</string>
+    <string name="hero_font_color">Poster text color</string>
+    <string name="hero_font_white">White</string>
+    <string name="hero_font_black">Black</string>
 </resources>

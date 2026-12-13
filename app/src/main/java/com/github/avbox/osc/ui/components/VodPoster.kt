@@ -127,6 +127,10 @@ internal fun VodPoster(
     tmdbCacheOnly: Boolean = false,
     altName: String? = null,
     tmdbPath: String? = null,
+    fadeImage: Boolean = true,
+    preferredUrl: String? = null,
+    tabletHero: Boolean = false,
+    imageAlignment: Alignment = Alignment.Center,
     onImage: ((Image) -> Unit)? = null,
 ) {
     if (LocalCardPreviewMode.current) {
@@ -134,7 +138,7 @@ internal fun VodPoster(
         return
     }
     val preferLarge = size != PosterSize.THUMB
-    val tmdbUrl = if (resolveTmdb && !name.isNullOrBlank() && sourceKey != TMDB_SOURCE_KEY) {
+    val tmdbUrl = preferredUrl ?: if (resolveTmdb && !name.isNullOrBlank() && sourceKey != TMDB_SOURCE_KEY) {
         val path = tmdbPath ?: if (tmdbCacheOnly) LocalTmdbPosterLookup.current(name, year, altName) else null
         path?.takeIf { it.isNotEmpty() }?.let { tmdbUrlOf(it, size) }
     } else {
@@ -145,12 +149,13 @@ internal fun VodPoster(
     var posterUrl by remember(pic, siteUrl, tmdbUrl) {
         mutableStateOf(tmdbUrl ?: siteUrl)
     }
+    var highResolutionReady by remember(posterUrl) { mutableStateOf(false) }
     val context = LocalPlatformContext.current
-    val request = remember(context, posterUrl, preferLarge) {
+    val request = remember(context, posterUrl, preferLarge, fadeImage) {
         ImageRequest.Builder(context)
             .data(posterUrl)
             .apply {
-                if (preferLarge) crossfade(true) else transitionFactory(Transition.Factory.NONE)
+                if (preferLarge && fadeImage) crossfade(true) else transitionFactory(Transition.Factory.NONE)
             }
             .build()
     }
@@ -160,22 +165,27 @@ internal fun VodPoster(
             .transitionFactory(Transition.Factory.NONE)
             .build()
     }
-    val baseUnderlay = preferLarge && !pic.isNullOrEmpty() && posterUrl != pic && !showFallback
+    val baseUnderlay = preferLarge && !pic.isNullOrEmpty() && posterUrl != pic && !showFallback && !highResolutionReady
 
+    val scale = if (tabletHero) TabletHeroScale else ContentScale.Crop
+    val alignment = if (tabletHero) androidx.compose.ui.BiasAlignment(0f, -.55f) else imageAlignment
     Box(modifier = modifier) {
+        if (tabletHero) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .24f)))
         if (showFallback) PosterFallback(name)
         if (baseUnderlay) {
             AsyncImage(
                 model = baseRequest,
+                alignment = alignment,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = scale,
                 modifier = Modifier.fillMaxSize(),
             )
         }
         AsyncImage(
             model = request,
+            alignment = alignment,
             contentDescription = name,
-            contentScale = ContentScale.Crop,
+            contentScale = scale,
             onState = { state ->
                 if (state is AsyncImagePainter.State.Error) {
                     val fallback = when {
@@ -186,13 +196,23 @@ internal fun VodPoster(
                     if (fallback != null && fallback != posterUrl) posterUrl = fallback else showFallback = true
                 } else {
                     showFallback = false
-                    if (state is AsyncImagePainter.State.Success) onImage?.invoke(state.result.image)
+                    if (state is AsyncImagePainter.State.Success) {
+                        highResolutionReady = true
+                        onImage?.invoke(state.result.image)
+                    }
                 }
             },
             modifier = Modifier.fillMaxSize(),
         )
+        if (tabletHero) Box(Modifier.fillMaxSize().background(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = .42f), .65f to Color.Transparent
+            )
+        ))
     }
 }
+
+internal val TabletHeroScale = ContentScale.Crop
 
 internal fun tmdbUrlOf(posterPath: String, size: PosterSize): String = when (size) {
     PosterSize.THUMB -> TmdbImages.imageUrl(posterPath, false)

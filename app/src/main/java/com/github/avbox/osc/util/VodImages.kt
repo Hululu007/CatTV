@@ -43,14 +43,46 @@ object VodImages {
         return dir
     }
 
-    private fun picClient(): OkHttpClient = OkHttpClient.Builder()
-        .apply { dnsProvider?.invoke()?.let { dns(it) } }
+    private fun picClient(): OkHttpClient = sharedPicClient
+
+    private val sharedPicClient: OkHttpClient by lazy { OkHttpClient.Builder()
+        .dns { hostname -> (dnsProvider?.invoke() ?: Dns.SYSTEM).lookup(hostname) }
         .cache(picCache()?.let { Cache(it, PIC_HTTP_CACHE_MB * 1024L * 1024L) })
         .addInterceptor(picHeaderInterceptor)
+        .addInterceptor { chain -> retryPoster(chain) }
         .addNetworkInterceptor(picForceCacheInterceptor)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
+    }
+
+    internal fun alternateImageHost(url: okhttp3.HttpUrl): String? {
+        if (!url.isHttps || url.port != 443 || !url.encodedPath.startsWith("/t/p/") ||
+            url.query != null || url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+        return when (url.host) {
+            "images.tmdb.org" -> "image.tmdb.org"
+            "image.tmdb.org" -> "images.tmdb.org"
+            else -> null
+        }
+    }
+
+    private fun retryPoster(chain: Interceptor.Chain): okhttp3.Response {
+        val request = chain.request()
+        val host = alternateImageHost(request.url)
+        if (host == null || request.method != "GET" || request.header("Authorization") != null ||
+            request.header("Cookie") != null) return chain.proceed(request)
+        val attempt = chain.withConnectTimeout(4, TimeUnit.SECONDS).withReadTimeout(7, TimeUnit.SECONDS)
+        try {
+            val result = attempt.proceed(request)
+            if (result.code !in 500..599 && result.code != 408 &&
+                !result.header("Content-Type").orEmpty().startsWith("text/html")) return result
+            result.close()
+        } catch (error: java.io.IOException) {
+            if (chain.call().isCanceled()) throw error
+        }
+        val alternate = request.url.newBuilder().host(host).build()
+        return attempt.proceed(okhttp3.Request.Builder().url(alternate).build())
+    }
 
     private val picForceCacheInterceptor = Interceptor { chain ->
         val response = chain.proceed(chain.request())

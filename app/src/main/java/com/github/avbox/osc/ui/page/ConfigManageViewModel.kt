@@ -109,6 +109,9 @@ class ConfigManageViewModel(
     private val tmdbClientFactory: () -> TmdbApi.TmdbClient,
 ) : ViewModel() {
 
+    val searchSourceState = com.github.avbox.osc.api.SearchSourcesState.state
+    fun applySearchSelection(keys: Set<String>) = com.github.avbox.osc.api.SearchSourcesState.applySelection(keys)
+
     private val _sourceStats = MutableStateFlow(com.github.avbox.osc.util.SourceProbe.load())
     val sourceStats = _sourceStats.asStateFlow()
     private val _probingUrls = MutableStateFlow(emptySet<String>())

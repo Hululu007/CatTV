@@ -109,8 +109,9 @@ class JsSpider : Spider {
             set(target, name, object : JSCallFunction {
                 override fun call(vararg args: Any?): Any? {
                     try {
-                        return method.invoke(receiver, *args)
-                    } catch (ignored: Throwable) {
+                        return method.invoke(receiver, *com.github.avbox.osc.util.JsBridgeArguments.adapt(args, method.parameterTypes))
+                    } catch (error: Throwable) {
+                        AppLog.e("JS host function failed: " + name, error)
                         return null
                     }
                 }
@@ -175,7 +176,9 @@ class JsSpider : Spider {
         try {
             global?.setSiteKey(siteKey)
             if (cat) call("init", submitAndWait(Callable { cfg(extend) }))
-            else call("init", if (Json.valid(extend)) requireNotNull(ctx) { "js context not ready" }.parse(extend) else extend)
+            else call("init", if (Json.valid(extend)) com.github.avbox.osc.util.JsInitArguments.parse(
+                executor, requireNotNull(ctx) { "js context not ready" }, extend, CALL_TIMEOUT_MS,
+            ) else extend)
         } catch (e: Exception) {
             AppLog.e("JsSpider", "init js spider failed", e)
         }

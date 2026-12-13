@@ -29,16 +29,22 @@ internal fun Movie.Video.hasOpenableDetailId(): Boolean {
     return value.isNotEmpty() && !value.startsWith("msearch:")
 }
 
-fun resolveVodCardTarget(video: Movie.Video): VodCardTarget = when {
+fun resolveVodCardTarget(video: Movie.Video): VodCardTarget = resolveVodCardTarget(video, ::isSearchOnlySource)
+
+private fun resolveVodCardTarget(video: Movie.Video, searchOnly: (String?) -> Boolean): VodCardTarget = when {
     !video.action.isNullOrEmpty() -> VodCardTarget.Action(video)
     video.isFolderCard() -> VodCardTarget.Folder(video)
-    !isSearchOnlySource(video.sourceKey) && video.hasOpenableDetailId() ->
+    !searchOnly(video.sourceKey) && video.hasOpenableDetailId() ->
         VodCardTarget.Detail(video)
     else -> VodCardTarget.Search(video.name.orEmpty())
 }
 
 fun Context.dispatchVodCardClick(video: Movie.Video, onAction: (Movie.Video) -> Unit = {}) {
-    when (val target = resolveVodCardTarget(video)) {
+    openTarget(video, resolveVodCardTarget(video), onAction)
+}
+
+private fun Context.openTarget(video: Movie.Video, target: VodCardTarget, onAction: (Movie.Video) -> Unit) {
+    when (target) {
         is VodCardTarget.Action -> onAction(video)
         is VodCardTarget.Folder -> openVodFolder(target.video)
         is VodCardTarget.Search -> jumpToSearch(target.title)
@@ -70,10 +76,15 @@ private fun Context.openVodFolder(video: Movie.Video) {
     PartitionListActivity.startForFolder(this, folderId, video.name.orEmpty(), video.sourceKey)
 }
 
-fun Context.dispatchHomeCardClick(video: Movie.Video, onAction: (Movie.Video) -> Unit = {}) {
-    if (video.action.isNullOrEmpty() && !video.isFolderCard() && !video.name.isNullOrBlank()) {
-        jumpToSourcePicker(video.name.orEmpty())
+internal fun Context.dispatchHomeCardClick(
+    video: Movie.Video,
+    searchOnly: (String?) -> Boolean = ::isSearchOnlySource,
+    onAction: (Movie.Video) -> Unit = {},
+) {
+    val target = resolveVodCardTarget(video, searchOnly)
+    if (target is VodCardTarget.Search && target.title.isNotBlank()) {
+        jumpToSourcePicker(target.title)
     } else {
-        dispatchVodCardClick(video, onAction)
+        openTarget(video, target, onAction)
     }
 }

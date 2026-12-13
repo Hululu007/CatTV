@@ -137,6 +137,7 @@ object TmdbApi {
         suspend fun images(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int): List<String>
         suspend fun stills(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int): List<String>
         suspend fun logos(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int): List<String>
+        suspend fun logosForLanguage(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int, language: String?): List<String> = logos(apiKey, apiBaseUrl, mediaType, id)
         suspend fun detail(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int): TmdbDetail?
         suspend fun person(apiKey: String, apiBaseUrl: String, id: Int): TmdbPerson?
         suspend fun alternativeTitles(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int): List<String>
@@ -248,6 +249,28 @@ object TmdbApi {
         )
     }
 
+    suspend fun recommendations(apiKey: String, apiBase: String, mediaType: String, id: Int): List<TmdbSearchHit> {
+        if (id <= 0 || mediaType !in listOf(MEDIA_MOVIE, MEDIA_TV) || apiKey.isBlank()) return emptyList()
+        val url = apiBaseUrl(apiBase) + "/" + API_PATH + "/$mediaType/$id/recommendations"
+        val response = Http.getRaw(url, authInit(apiKey) {
+            params("language", searchLanguage())
+            params("page", "1")
+        })
+        if (response.code !in HTTP_SUCCESS_MIN..HTTP_SUCCESS_MAX) throw HttpException(response.code)
+        return parseRecommendationHits(String(response.body, Charsets.UTF_8), mediaType)
+    }
+
+    internal fun parseRecommendationHits(json: String, mediaType: String): List<TmdbSearchHit> {
+        if (mediaType !in listOf(MEDIA_MOVIE, MEDIA_TV)) return emptyList()
+        val root = parseJsonObject(json) ?: return emptyList()
+        val results = root.arrayOrNull(RESULTS_KEY) ?: return emptyList()
+        for (entry in results) {
+            if (entry.isJsonObject) entry.asJsonObject.addProperty("media_type", mediaType)
+        }
+        return parseSearchHits(root.toString()).filter { it.id > 0 && it.title.isNotBlank() && it.posterPath.isNotBlank() }
+            .distinctBy { it.mediaType to it.id }.take(20)
+    }
+
     fun parseSearchHits(json: String): List<TmdbSearchHit> {
         val root = parseJsonObject(json) ?: return emptyList()
         val results = root.arrayOrNull(RESULTS_KEY) ?: return emptyList()
@@ -276,6 +299,7 @@ object TmdbApi {
     fun parseDetail(json: String): TmdbDetail? {
         val root = parseJsonObject(json) ?: return null
         return TmdbDetail(
+            originalLanguage = root.stringOrNull("original_language"),
             overview = root.stringOrNull("overview").orEmpty(),
             releaseDate = root.stringOrNull("release_date")?.takeIf { it.isNotBlank() }
                 ?: root.stringOrNull("first_air_date"),
@@ -459,14 +483,38 @@ object TmdbApi {
     fun parseImagePaths(json: String): List<String> {
         val root = parseJsonObject(json) ?: return emptyList()
         val posters = root.arrayOrNull(POSTERS_KEY) ?: return emptyList()
-        return posters.mapNotNull { element ->
+        val entries = posters.mapNotNull { element ->
             if (!element.isJsonObject) return@mapNotNull null
             val item = element.asJsonObject
-            val path = item.stringOrNull("file_path") ?: return@mapNotNull null
-            PosterEntry(path, item.doubleOrNull("vote_average") ?: 0.0)
-        }.sortedByDescending { it.vote }
-            .map { it.path }
-            .take(MAX_HERO_POSTERS)
+            val path = item.stringOrNull("file_path")?.takeIf { it.startsWith("/") } ?: return@mapNotNull null
+            val clean = item.get("iso_639_1")?.isJsonNull == true
+            Triple(PosterEntry(path, item.doubleOrNull("vote_average") ?: 0.0), clean, item.intOrNull("width") ?: 0)
+        }
+        val clean = entries.filter { it.second }
+        return clean.ifEmpty { entries }
+            .sortedWith(compareByDescending<Triple<PosterEntry, Boolean, Int>> { it.third.coerceAtMost(1440) }
+                .thenByDescending { it.first.vote })
+            .map { it.first.path }.distinct().take(MAX_HERO_POSTERS)
+    }
+
+    fun parsePosterChoices(json: String): List<com.github.avbox.osc.bean.TmdbPosterChoice> {
+        val root = parseJsonObject(json) ?: return emptyList()
+        return listOf("posters", "backdrops").flatMap { key ->
+            root.arrayOrNull(key)?.mapNotNull { element ->
+                if (!element.isJsonObject) return@mapNotNull null
+                val item = element.asJsonObject
+                val path = item.stringOrNull("file_path")?.takeIf { it.startsWith("/") } ?: return@mapNotNull null
+                com.github.avbox.osc.bean.TmdbPosterChoice(path, item.stringOrNull("iso_639_1"), key == "backdrops", item.doubleOrNull("vote_average") ?: 0.0)
+            }.orEmpty()
+        }.distinctBy { it.path }.sortedByDescending { it.vote }
+    }
+
+    suspend fun posterChoiceDocument(apiKey: String, base: String, mediaType: String, id: Int, season: Int?): String {
+        require(mediaType in listOf("movie", "tv") && id > 0 && (season == null || mediaType == "tv" && season >= 0))
+        val suffix = if (season == null) "" else "/season/$season"
+        val response = Http.getRaw(apiBaseUrl(base) + "/$API_PATH/$mediaType/$id$suffix/$IMAGES_PATH", authInit(apiKey))
+        if (response.code !in HTTP_SUCCESS_MIN..HTTP_SUCCESS_MAX) throw HttpException(response.code)
+        return String(response.body, Charsets.UTF_8)
     }
 
     fun parseBackdropPaths(json: String): List<String> {
@@ -486,7 +534,7 @@ object TmdbApi {
             .take(MAX_MOVIE_STILLS)
     }
 
-    fun parseLogoPaths(json: String): List<String> {
+    fun parseLogoPaths(json: String, originalLanguage: String? = null): List<String> {
         val root = parseJsonObject(json) ?: return emptyList()
         val logos = root.arrayOrNull(LOGOS_KEY) ?: return emptyList()
         return logos.mapNotNull { element ->
@@ -495,7 +543,11 @@ object TmdbApi {
             val path = item.stringOrNull("file_path") ?: return@mapNotNull null
             LogoEntry(
                 path = path,
-                rank = logoLanguageRank(item.stringOrNull("iso_639_1")),
+                rank = when {
+                    item.stringOrNull("iso_639_1") == "zh" -> if (item.stringOrNull("iso_3166_1") in listOf("TW", "HK", "MO")) 1 else 0
+                    originalLanguage != null && item.stringOrNull("iso_639_1") == originalLanguage -> 2
+                    else -> 3 + logoLanguageRank(item.stringOrNull("iso_639_1"))
+                },
                 vote = item.doubleOrNull("vote_average") ?: 0.0,
             )
         }.sortedWith(compareBy({ it.rank }, { -it.vote }))
@@ -628,6 +680,9 @@ object TmdbApi {
             if (paths.isEmpty()) AppLog.i("echo-tmdb empty path=stills media=$mediaType id=$id")
             return paths
         }
+
+        override suspend fun logosForLanguage(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int, language: String?): List<String> =
+            parseLogoPaths(posterChoiceDocument(apiKey, apiBaseUrl, mediaType, id, null), language)
 
         override suspend fun logos(apiKey: String, apiBaseUrl: String, mediaType: String, id: Int): List<String> {
             val url = apiBaseUrl(apiBaseUrl) + "/" + API_PATH + "/" + mediaType + "/" + id + "/" + IMAGES_PATH

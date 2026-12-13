@@ -72,7 +72,7 @@ import com.github.avbox.osc.ui.components.PressableCard
 import com.github.avbox.osc.ui.components.VodPoster
 import com.github.avbox.osc.ui.components.clearFocusOnDrag
 import com.github.avbox.osc.ui.components.glassSurface
-import com.github.avbox.osc.ui.WindowSize
+import androidx.compose.foundation.layout.aspectRatio
 import com.github.avbox.osc.ui.theme.ContinuousMenuContainer
 import com.github.avbox.osc.ui.theme.ContinuousMenuItem
 import com.github.avbox.osc.ui.theme.cardContainer
@@ -206,7 +206,7 @@ internal fun LayoutSwitchCard(
     }
 }
 
-internal val SearchRailWidth = 140.dp
+
 
 private val SearchRailFilterHeight = 44.dp
 
@@ -248,9 +248,9 @@ internal fun RailResults(
         LazyColumn(
             state = railState,
             modifier = Modifier
-                .width(SearchRailWidth)
+                .fillMaxWidth(if (adaptive().split) .21f else .33f)
                 .clearFocusOnDrag(focusManager),
-            contentPadding = PaddingValues(start = 12.dp, end = 10.dp, top = topPad + 8.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = topPad + 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item(key = "rail_filter") {
@@ -264,12 +264,13 @@ internal fun RailResults(
                     name = stringResource(R.string.common_all),
                     selected = selectedSource == null,
                     onClick = { onSelectSource(null) },
-                    iconRes = R.drawable.ic_apps,
+                    count = hits.sumOf { it.videos.size },
                 )
             }
             items(visibleSites, key = { "rail_${it.sourceKey}" }) { result ->
                 SearchRailItem(
                     name = result.sourceName,
+                    count = result.videos.size,
                     selected = selectedSource == result.sourceKey,
                     onClick = { onSelectSource(result.sourceKey) },
                     modifier = Modifier.animateItem(),
@@ -285,7 +286,7 @@ internal fun RailResults(
                 .weight(1f)
                 .clearFocusOnDrag(focusManager),
         ) {
-            val columns = WindowSize.rowColumns((maxWidth - 22.dp).value.toInt(), 3)
+            val columns = if (adaptive().tablet) adaptive().columns(maxWidth.value.toInt()) else if (maxWidth >= 440.dp) 3 else 2
             val pageRows = remember(rows, columns) { rows.chunked(columns) }
             LazyColumn(
                 state = listState,
@@ -312,7 +313,7 @@ internal fun RailResults(
                         chunk.forEach { (siteName, video) ->
                             SearchResultRow(
                                 video = video,
-                                siteName = siteName.takeIf { selectedSource == null },
+                                siteName = siteName,
                                 onClick = { onCardClick(video) },
                                 onLongClick = { onCardLongClick(video) },
                                 modifier = Modifier.weight(1f),
@@ -421,41 +422,31 @@ internal fun SearchRailItem(
     name: String,
     selected: Boolean,
     onClick: () -> Unit,
-    iconRes: Int? = null,
+    count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceBright,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) colors.primaryContainer else Color.Transparent,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (iconRes != null) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = contentColor,
-                maxLines = 1,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
+            Text(count.toString(), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -463,23 +454,17 @@ internal fun SearchRailItem(
 @Composable
 internal fun SearchResultRow(
     video: Movie.Video,
-    siteName: String?,
+    siteName: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PressableCard(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .background(MaterialTheme.colorScheme.cardContainer),
-            verticalAlignment = Alignment.CenterVertically,
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PressableCard(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
         ) {
             VodPoster(
                 name = video.name,
@@ -488,72 +473,37 @@ internal fun SearchResultRow(
                 sourceKey = video.sourceKey,
                 tmdbCacheOnly = true,
                 altName = video.en,
-                modifier = Modifier
-                    .width(68.dp)
-                    .fillMaxHeight(),
+                modifier = Modifier.fillMaxSize(),
             )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = video.name ?: "",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!video.note.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = video.note.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val meta = searchMetaText(video)
-                    if (meta.isNotEmpty()) {
-                        Text(
-                            text = meta,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                    if (siteName != null) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = siteName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .widthIn(max = 90.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
+            if (siteName.isNotBlank()) Text(
+                text = siteName,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopStart).padding(end = 4.dp)
+                    .background(Color.Black.copy(alpha = .68f), RoundedCornerShape(bottomEnd = 10.dp))
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+            )
+            if (!video.note.isNullOrBlank()) Text(
+                text = video.note.orEmpty(),
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = .62f)).padding(horizontal = 6.dp, vertical = 3.dp),
+            )
         }
+        Text(
+            text = video.name.orEmpty(),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        )
     }
 }
-
-internal fun searchMetaText(video: Movie.Video): String = listOfNotNull(
-    video.year.takeIf { it > 0 }?.toString(),
-    video.area?.takeIf { it.isNotBlank() },
-    video.type?.takeIf { it.isNotBlank() },
-).joinToString(" · ")

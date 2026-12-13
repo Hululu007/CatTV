@@ -515,6 +515,12 @@ internal class PlayContainerSubtitles(private val host: PlayContainer) {
 
     fun applySubtitleTextSize() {
         if (host.playerController == null || host.playerController.getSubtitleView() == null) return
+        listOf(host.playerController.getSubtitleView(), host.playerController.getExoSubtitleView()).forEach { subtitle ->
+            subtitle.post {
+                subtitle.translationX = subtitle.width * SubtitleHelper.horizontalPosition / 100f
+                subtitle.translationY = subtitle.height * SubtitleHelper.verticalPosition / 100f
+            }
+        }
         val size = SubtitleHelper.getTextSize(host.attachedActivity)
         host.playerController.getSubtitleView().setTextSize(if (host.playerController.getUiState().previewMode) size * 0.6f else size.toFloat())
     }

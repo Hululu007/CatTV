@@ -324,3 +324,6 @@
 -keep class androidx.compose.material.icons.**.AnnouncementKt { *; }
 
 -keep class dev.jdtech.mpv.** { *; }
+
+-keep class com.github.avbox.osc.player.engine.DolbyVisionRpu { *; }
+-keep class com.github.avbox.osc.runtime.node.NodeNativeBridge { *; }

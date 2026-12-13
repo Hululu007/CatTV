@@ -349,6 +349,9 @@ class SpiderLoader {
 
     fun getCSP(sourceBean: SourceBean): Spider {
         val api = sourceBean.api ?: ""
+        if (api.startsWith("cattv-node://")) {
+            return com.github.avbox.osc.runtime.node.NodeSourceRuntime.spider(api, sourceBean.ext)
+        }
         if (api.endsWith(".js") || api.contains(".js?")) {
             currentPyKey = ""
             return jsLoader.getSpider(sourceBean.key, sourceBean.api, sourceBean.ext, sourceBean.jar)

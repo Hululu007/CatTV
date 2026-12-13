@@ -253,7 +253,7 @@ private fun EpisodeCard(
                 .background(detailCardColor())
                 .then(
                     if (selected) {
-                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                        Modifier.border(2.5.dp, Color.White, RoundedCornerShape(12.dp))
                     } else {
                         Modifier
                     },
@@ -280,6 +280,15 @@ private fun EpisodeCard(
                     Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f)),
                 ),
             )
+            if (selected) {
+                Icon(
+                    painterResource(R.drawable.player_ic_play),
+                    contentDescription = numberLabel,
+                    tint = Color.Black,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .size(26.dp).background(Color.White, RoundedCornerShape(50)).padding(4.dp),
+                )
+            }
             Text(
                 text = numberLabel,
                 style = MaterialTheme.typography.labelMedium,
@@ -302,7 +311,7 @@ private fun EpisodeCard(
             text = heading,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -337,7 +346,7 @@ private fun EpisodeNameCard(
             .detailGlass(shape)
             .then(
                 if (selected) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+                    Modifier.background(Color.White, shape).border(2.dp, Color.Black.copy(alpha = .6f), shape)
                 } else {
                     Modifier
                 },
@@ -347,11 +356,11 @@ private fun EpisodeNameCard(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = name,
+            text = if (selected) "▶ $name" else name,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (selected) {
-                MaterialTheme.colorScheme.primary
+                Color.Black
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -438,9 +447,9 @@ internal fun EpisodeSheet(vm: DetailViewModel, slideFromEnd: Boolean, showQualit
                     TextButton(onClick = { linesOpen = true }) {
                         Text(currentFlag.orEmpty(), color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                     }
-                    androidx.compose.material3.DropdownMenu(expanded = linesOpen, onDismissRequest = { linesOpen = false }) {
+                    androidx.compose.material3.DropdownMenu(containerColor = androidx.compose.ui.graphics.Color(0xFF22232A), expanded = linesOpen, onDismissRequest = { linesOpen = false }) {
                         flags.forEach { flag ->
-                            androidx.compose.material3.DropdownMenuItem(text = { Text(flag) }, onClick = { linesOpen = false; vm.onFlagClick(flag) })
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(flag, color = androidx.compose.ui.graphics.Color.White) }, onClick = { linesOpen = false; vm.onFlagClick(flag) })
                         }
                     }
                 }

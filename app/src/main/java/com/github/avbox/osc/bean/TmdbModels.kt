@@ -28,6 +28,7 @@ data class TmdbDetail(
     val releaseDate: String? = null,
     val tmdbId: Int = 0,
     val mediaType: String? = null,
+    val originalLanguage: String? = null,
 )
 
 data class TmdbSeason(

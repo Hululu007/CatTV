@@ -35,6 +35,10 @@ class HistoryViewModel(
     private val history: HistoryRepository = AppGraph.historyRepository,
 ) : ViewModel(), TmdbPosterCache {
 
+    suspend fun recentBackdrop(item: VodInfo): String? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        TmdbPoster.cachedBackdrops(item.name, item.year, item.en)?.firstOrNull { it.isNotBlank() }
+    }
+
     override fun tmdbCachedPoster(name: String?, year: Int, altName: String?): String? =
         TmdbPoster.cachedPoster(name, year, altName)
 

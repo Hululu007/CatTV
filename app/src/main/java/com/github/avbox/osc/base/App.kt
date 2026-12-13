@@ -31,6 +31,10 @@ import me.jessyan.autosize.unit.Subunits
 class App : Application() {
 
     override fun attachBaseContext(base: Context) {
+        if (com.github.avbox.osc.util.RuntimeProcess.isNode()) {
+            super.attachBaseContext(base)
+            return
+        }
         Probe.step("kvInit") { KV.init(base) }
         super.attachBaseContext(LanguageManager.wrap(base))
     }
@@ -46,11 +50,13 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (com.github.avbox.osc.util.RuntimeProcess.isNode()) return
         bootLastMs = SystemClock.elapsedRealtime()
         installStrictMode()
         bootMark("installStrictMode")
         instance = this
         AppContextHolder.install(this)
+        if (!com.github.avbox.osc.BuildConfig.BUNDLED_NODE) registerActivityLifecycleCallbacks(com.github.avbox.osc.runtime.node.NodePrompt)
         BootGuard.install()
         bootMark("bootGuard")
         initParams()
@@ -75,6 +81,12 @@ class App : Application() {
         Probe.trace("boot:vodImages") { VodImages.init() }
         bootMark("vodImages")
         Thread({
+            if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+                val manager = getSystemService(android.app.ActivityManager::class.java)
+                manager.getHistoricalProcessExitReasons(packageName, 0, 5).forEach {
+                    AppLog.i("echo-process-exit process=${it.processName} reason=${it.reason} status=${it.status} pssKb=${it.pss} time=${it.timestamp}")
+                }
+            }
             FileUtils.ensureNoMediaMarker()
             Probe.trace("boot:cleanPlayerCache") { FileUtils.cleanPlayerCache() }
         }, "exo-cache-boot").start()

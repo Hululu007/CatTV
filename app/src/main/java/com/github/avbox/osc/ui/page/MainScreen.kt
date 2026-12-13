@@ -2,6 +2,8 @@
 
 package com.github.avbox.osc.ui.page
 
+import androidx.compose.ui.draw.clip
+
 import com.github.avbox.osc.api.AppBootstrap
 import android.app.Activity
 import android.content.Intent
@@ -19,6 +21,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -200,9 +204,11 @@ private fun MainContent() {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
-    val navAxis = NavMetrics.axisFor(currentWindowWidthClass())
+    val tablet = com.github.avbox.osc.ui.adaptive().tablet
+    val navAxis = NavAxis.Horizontal
+    val floating = liquidGlassEnabled || tablet
     val railMode = navAxis == NavAxis.Vertical
-    val surfaceNavVisible = !liquidGlassEnabled
+    val surfaceNavVisible = !floating
     val navBarsPadding = WindowInsets.navigationBars.asPaddingValues()
     val navBandExtent = NavMetrics.BAND_EXTENT_DP.dp
     val liquidBackdropBounds: (Size) -> Rect? = remember(density, navBandExtent, navAxis) {
@@ -215,14 +221,14 @@ private fun MainContent() {
             }
         }
     }
-    val navReserve = NavMetrics.reserveDp(liquidGlassEnabled, navAxis).dp
+    val navReserve = NavMetrics.reserveDp(floating, navAxis).dp
     val pageContentPadding: PaddingValues = when {
         railMode -> PaddingValues(
             start = navReserve + navBarsPadding.calculateStartPadding(layoutDirection),
             bottom = navBarsPadding.calculateBottomPadding(),
         )
 
-        liquidGlassEnabled -> PaddingValues(
+        floating -> PaddingValues(
             bottom = navBarsPadding.calculateBottomPadding() + navReserve,
         )
 
@@ -302,7 +308,7 @@ private fun MainContent() {
                         beyondViewportPageCount = 3,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (liquidGlassEnabled) Modifier else Modifier.padding(innerPadding)),
+                            .then(if (floating) Modifier else Modifier.padding(innerPadding)),
                     ) { page ->
                         val pageLifecycleOwner = rememberLifecycleOwner(
                             maxLifecycle = if (page == pagerState.targetPage) {
@@ -322,7 +328,7 @@ private fun MainContent() {
                     }
                 }
             }
-            if (liquidGlassEnabled) {
+            if (floating) {
                 val homeHorizontal = HomeSettings.layoutFlow.collectAsStateWithLifecycle().value ==
                     HomeSettings.HomeLayout.Horizontal
                 if (navAxis == NavAxis.Horizontal && !homeHorizontal) {
@@ -351,17 +357,39 @@ private fun MainContent() {
                             .padding(start = NavMetrics.MARGIN_DP.dp)
                     },
                 ) {
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                    ) {
+                    val searchSize = (NavMetrics.BAR_CROSS_DP * com.github.avbox.osc.ui.theme.ControlSizeState.scale(2) * com.github.avbox.osc.ui.theme.ControlSizeState.scale(4)).dp.coerceAtLeast(48.dp)
+                    val centered = tablet && com.github.avbox.osc.ui.adaptive().width >= 600
+                    if (centered) androidx.compose.foundation.layout.Spacer(Modifier.size(searchSize))
                     FloatingNavBar(
+                        modifier = if (centered) Modifier.weight(1f).wrapContentWidth().widthIn(max = (com.github.avbox.osc.ui.adaptive().width * .40f).coerceIn(360f, 560f).dp).fillMaxWidth() else Modifier.weight(1f),
                         backdrop = liquidBackdrop,
                         axis = navAxis,
                         selectedTabIndex = { pagerState.targetPage },
                         onTabSelected = selectTab,
                         tabs = glassTabs,
-                        config = liquidGlassConfig,
+                        config = liquidGlassConfig.copy(navbarEnabled = liquidGlassEnabled),
                         interactive = { true },
                         actionItem = if (navLiveHidden) null else liveActionItem,
                         onActionClick = openLive,
                     )
+                    if (navAxis == NavAxis.Horizontal) androidx.compose.runtime.CompositionLocalProvider(
+                        com.github.avbox.osc.ui.components.LocalTopBarGlassBackdrop provides
+                            (if (liquidGlassEnabled) liquidBackdrop else null)
+                    ) {
+                    HomeSearchButton(
+                        diameter = searchSize,
+                        iconScale = com.github.avbox.osc.ui.theme.ControlSizeState.scale(3) *
+                            com.github.avbox.osc.ui.theme.ControlSizeState.scale(5),
+                    ) {
+                        context.startActivity(Intent(context, com.github.avbox.osc.ui.SearchActivity::class.java))
+                    }
+                    }
+                    }
+
                 }
             }
             if (surfaceNavVisible && railMode) {

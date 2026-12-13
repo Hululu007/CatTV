@@ -25,18 +25,19 @@ internal fun DetailSelectionControls(activity: DetailActivity, vm: DetailViewMod
                     modifier = Modifier.glassTopBarSurface(RoundedCornerShape(50), MaterialTheme.colorScheme.surfaceContainer)
                         .clickable { if (index == 0) vm.refreshSourceChoices(); expanded = index }.padding(horizontal = 8.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge)
-                DropdownMenu(expanded == index, onDismissRequest = { expanded = -1 }, modifier = Modifier.widthIn(min = 180.dp, max = 320.dp).heightIn(max = 720.dp)) {
+                DropdownMenu(expanded == index, containerColor = androidx.compose.ui.graphics.Color(0xFF22232A), shape = RoundedCornerShape(18.dp), onDismissRequest = { expanded = -1 }, modifier = Modifier.widthIn(min = 180.dp, max = 320.dp).heightIn(max = 440.dp)) {
+                    val menuColors = MenuDefaults.itemColors(textColor = androidx.compose.ui.graphics.Color.White, disabledTextColor = androidx.compose.ui.graphics.Color.LightGray)
                     when(index) {
                         0 -> {
-                            DropdownMenuItem(text = { Text(source) }, onClick = { expanded = -1 })
-                            sources.forEach { chip -> DropdownMenuItem(text = { Text(chip.name) }, onClick = {
+                            DropdownMenuItem(colors = menuColors, text = { Text(source) }, onClick = { expanded = -1 })
+                            sources.forEach { chip -> DropdownMenuItem(colors = menuColors, text = { Text(chip.name) }, onClick = {
                                 expanded = -1
                                 vm.candidateForKey(chip.key)?.let { vm.switchSource(it) }
                             }) }
-                            if(searching) DropdownMenuItem(text = { Text(stringResource(R.string.detail_finding_source)) }, onClick = {}, enabled = false)
+                            if(searching) DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.detail_finding_source)) }, onClick = {}, enabled = false)
                         }
-                        1 -> flags.forEach { flag -> DropdownMenuItem(text = { Text(flag) }, onClick = { expanded = -1; vm.onFlagClick(flag) }) }
-                        2 -> parses.forEachIndexed { position, name -> DropdownMenuItem(text = { Text(name) }, onClick = { expanded = -1; activity.selectDetailParse(position) }) }
+                        1 -> flags.forEach { flag -> DropdownMenuItem(colors = menuColors, text = { Text(flag) }, onClick = { expanded = -1; vm.onFlagClick(flag) }) }
+                        2 -> parses.forEachIndexed { position, name -> DropdownMenuItem(colors = menuColors, text = { Text(name) }, onClick = { expanded = -1; activity.selectDetailParse(position) }) }
                     }
                 }
             }

@@ -45,7 +45,8 @@ class CardPickerPresentationTest {
     @Test fun bundledBadgeRulesRecognizeMediaFormatsAcrossGroups() {
         val json = compose.activity.assets.open("media_badges_reference.json").bufferedReader().use { it.readText() }
         val rules = MediaBadgePackParser.parse(json)
-        assertTrue(rules.size > 1400)
+        org.junit.Assert.assertEquals(765, org.json.JSONObject(json).getJSONArray("filters").length())
+        assertTrue(rules.size >= 750)
         val matched = rules.filter { it.pattern.matcher("Movie.2160p.WEB-DL.Dolby.Vision.HDR10+.HEVC.10bit.Atmos.5.1.MKV").find() }
         assertTrue(matched.any { it.group == "resolution" })
         assertTrue(matched.any { it.group == "video-codec" })

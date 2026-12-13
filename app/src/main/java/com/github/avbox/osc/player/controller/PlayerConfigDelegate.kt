@@ -212,7 +212,7 @@ internal class PlayerConfigDelegate(private val host: VideoPlayerController) {
     fun applyPlayer(playerType: Int) {
         host.actions.keepControlsAlive()
         val cfg = host.playerConfig ?: return
-        if (playerType == cfg.optInt("pl", 2)) return
+        if (playerType == (if (cfg.optBoolean("autoKernel", false)) 4 else cfg.optInt("pl", 2))) return
         host.listener?.updatePlayerCfg(suppressAutoSwitch = true) { it.put("autoKernel", playerType == 4); it.put("pl", if (playerType == 4) 2 else playerType) }
         host.listener?.replay(false)
     }

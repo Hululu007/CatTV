@@ -152,7 +152,7 @@ fun HomeGridLayout(
             val tabSort = tabPartition?.sort ?: sorts.firstOrNull { it.id == tabId }
             val tabGridState = gridStates.getOrPut(tabId) { LazyGridState() }
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val gridColumns = WindowSize.gridColumns(
+            val gridColumns = com.github.avbox.osc.ui.posterColumns(
                 availableWidthDp = (maxWidth - 32.dp - navStart).value.toInt(),
                 minColumns = 3,
             )
@@ -175,8 +175,8 @@ fun HomeGridLayout(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(HomeGridItemSpacing),
             ) {
-                item(key = "live_channels", span = { GridItemSpan(maxLineSpan) }) {
-                    HomeLiveChannels()
+                item(key = "recent_history", span = { GridItemSpan(maxLineSpan) }) {
+                    HomeRecentHistory()
                 }
                 if (tabSort != null && tabSort.filters.isNotEmpty()) {
                     item(key = "chips_${tabSort.id}", span = { GridItemSpan(maxLineSpan) }) {

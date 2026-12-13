@@ -29,6 +29,8 @@ class AbsSortJson : Serializable {
             sortData.id = item.type_id
             sortData.name = item.type_name
             sortData.flag = item.type_flag
+            sortData.topicLogo = item.logo.imageAddress()
+            sortData.topicCover = item.cover.imageAddress()
             movieSort.sortList?.add(sortData)
         }
         val vods = list
@@ -47,6 +49,10 @@ class AbsSortJson : Serializable {
         return absSortXml
     }
 
+    private fun com.google.gson.JsonElement?.imageAddress(): String? =
+        this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString?.trim()
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
     inner class AbsJsonClass : Serializable {
         @JvmField
         @SerializedName(value = "type_id", alternate = ["id"])
@@ -56,5 +62,9 @@ class AbsSortJson : Serializable {
         var type_name: String? = null
         @JvmField
         var type_flag: String? = null
+        @SerializedName(value = "type_logo", alternate = ["logo"])
+        var logo: com.google.gson.JsonElement? = null
+        @SerializedName(value = "type_pic", alternate = ["cover", "poster"])
+        var cover: com.google.gson.JsonElement? = null
     }
 }

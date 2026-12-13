@@ -32,7 +32,7 @@ internal fun SourcePickerGrid(done: List<SearchViewModel.SourceResult>, running:
     var menuOpen by remember { mutableStateOf(false) }
     val entries = remember(done, selectedSource) { done.filter { selectedSource == null || it.sourceKey == selectedSource }.flatMap { source -> source.videos.map { source.sourceName to it } } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val columns = when { maxWidth >= 840.dp -> 6; maxWidth >= 600.dp -> 4; else -> 3 }
+        val columns = if (adaptive().tablet) (maxWidth.value / 146).toInt().coerceAtLeast(2) else when { maxWidth >= 840.dp -> 6; maxWidth >= 600.dp -> 4; else -> 3 }
         LazyVerticalGrid(state = gridState, columns = GridCells.Fixed(columns), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = topPad + 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "sources") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

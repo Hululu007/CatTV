@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -207,20 +208,23 @@ fun DanmuSearchSheet(sheet: DanmuSearchSheetState, onDismiss: () -> Unit) {
     var results by remember { mutableStateOf(emptyList<DanmuSearchResult>()) }
     var loading by remember { mutableStateOf(false) }
 
+    var failure by remember { mutableStateOf("") }
+    var builtin by remember { mutableStateOf(false) }
     val search: (String) -> Unit = { raw ->
         val w = raw.trim()
         if (w.isEmpty()) {
             Toast.makeText(context, context.getString(R.string.toast_input_empty), Toast.LENGTH_SHORT).show()
         } else {
+            failure = ""
             loading = true
             results = emptyList()
             scope.launch {
                 val list = try {
-                    DanmakuApi.searchList(w, sheet.episode)
+                    DanmakuApi.searchList(w, sheet.episode, builtin)
                 } catch (e: DanmakuApi.DanmakuException) {
                     loading = false
                     results = emptyList()
-                    Toast.makeText(context, e.message ?: "", Toast.LENGTH_SHORT).show()
+                    failure = e.message ?: "弹幕搜索失败"
                     return@launch
                 }
                 loading = false
@@ -275,6 +279,16 @@ fun DanmuSearchSheet(sheet: DanmuSearchSheetState, onDismiss: () -> Unit) {
                 ) {
                     if (loading) {
                         SheetLoading(size = playerDim(R.dimen.vs_50))
+                    } else if (failure.isNotEmpty()) {
+                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                            androidx.compose.material3.Text(failure)
+                            Row(horizontalArrangement = Arrangement.spacedBy(playerDim(R.dimen.vs_10))) {
+                                SheetButton(text = "重试", onClick = { search(word) })
+                                if (!builtin && DanmakuApi.hasAlternative()) {
+                                    SheetButton(text = "用内置源搜索", onClick = { builtin = true; search(word) })
+                                }
+                            }
+                        }
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(playerDim(R.dimen.vs_5))) {
                             itemsIndexed(results) { _, item ->

@@ -83,7 +83,7 @@ class ConfigLoader(private val owner: ApiConfig) {
         val cache = guarded(callback, R.string.toast_config_parse_failed) {
             File(requireNotNull(App.getInstance()) { "app instance not ready" }.getFilesDir().getAbsolutePath() + "/" + MD5.encode(apiUrl))
         } ?: return
-        if (useCache && cache.exists() && isRemoteSource(apiUrl)) {
+        if (useCache && cache.exists() && isRemoteSource(apiUrl) && !apiUrl.substringBefore('?').endsWith(".js.md5", true)) {
             try {
                 val json = readConfigFile(cache)
                 if (switchApiCollectionIfNeeded(apiUrl, json)) {
@@ -141,7 +141,7 @@ class ConfigLoader(private val owner: ApiConfig) {
                     callback.error(localSourceMissingMsg())
                     return
                 }
-                if (cache.exists()) {
+                if (cache.exists() && !apiUrl.substringBefore('?').endsWith(".js.md5", true)) {
                     try {
                         val json = readConfigFile(cache)
                         if (switchApiCollectionIfNeeded(apiUrl, json)) {
@@ -514,9 +514,7 @@ class ConfigLoader(private val owner: ApiConfig) {
             var response: okhttp3.Response? = null
             var call: okhttp3.Call? = null
             try {
-                val request = okhttp3.Request.Builder()
-                        .url(requestUrl)
-                        .build()
+                val request = com.github.avbox.osc.net.sourceRequest(requestUrl)
                 var client: okhttp3.OkHttpClient? = HttpClients.defaultClient
                 if (client == null) client = com.github.catvod.net.OkHttp.client()
                 val configCall = client.newCall(request)
@@ -524,11 +522,33 @@ class ConfigLoader(private val owner: ApiConfig) {
                 activeFetches[kind] = configCall
                 response = configCall.execute()
                 if (!response.isSuccessful) {
-                    error = "HTTP " + response.code
+                    error = if (response.code == 401) "HTTP 401 · 请检查配置地址中的账号、密码及访问权限" else "HTTP " + response.code
                 } else if (response.body == null) {
                     error = "empty body"
                 } else {
-                    result = requireNotNull(ApiConfig.FindResult(response.body.string(), configKey)) { "find result failed" }
+                    val raw = response.body.string()
+                    result = if (com.github.avbox.osc.runtime.node.NodeSourceRuntime.isChecksumSource(apiUrl, raw)) raw
+                        else requireNotNull(ApiConfig.FindResult(raw, configKey)) { "find result failed" }
+                    if (com.github.avbox.osc.runtime.node.NodeSourceRuntime.isChecksumSource(apiUrl, result)) {
+                        val app = requireNotNull(App.getInstance())
+                        if (!com.github.avbox.osc.BuildConfig.BUNDLED_NODE &&
+                            runCatching { com.github.avbox.osc.runtime.node.NodePackage.checked(app) }.isFailure
+                        ) {
+                            call = null
+                            com.github.avbox.osc.runtime.node.NodePrompt.request { installed ->
+                                configLoadExecutor.execute {
+                                    if (activeFetches.remove(kind, configCall) && !configCall.isCanceled()) {
+                                        if (installed) fetchConfigAsync(apiUrl, requestUrl, configKey, kind, callback)
+                                        else callback.error("已取消安装 Node.js 运行组件")
+                                    }
+                                }
+                            }
+                            return@Runnable
+                        }
+                        result = com.github.avbox.osc.runtime.node.NodeSourceRuntime.config(
+                            requireNotNull(App.getInstance()), apiUrl, result,
+                        )
+                    }
                     val packedPy = PySourcePack.packUrl(apiUrl, result)
                     if (packedPy != null) result = packedPy
                     if (apiUrl.startsWith("clan")) {

@@ -1,4 +1,7 @@
 <resources>
+    <string name="node_config_title">猫源配置</string>
+    <string name="node_config_connecting">正在连接猫源配置…</string>
+    <string name="node_config_failed">配置页暂不可用，请先加载支持网页配置的猫源。</string>
     <string name="app_name">CatTV</string>
 
     <string name="settings_language">语言</string>
@@ -463,7 +466,7 @@
     <string name="config_field_url">链接</string>
     <string name="live_follow_vod_source">跟随点播源</string>
 
-    <string name="settings_config_manage">配置管理</string>
+    <string name="settings_config_manage">资源配置</string>
     <string name="settings_config_manage_subtitle">导入或删除订阅源</string>
     <string name="settings_theme">主题设置</string>
     <string name="settings_theme_subtitle">修改应用的配色和效果</string>
@@ -779,4 +782,36 @@
     <string name="settings_swipe_fullscreen">下滑全屏播放</string>
     <string name="settings_swipe_fullscreen_hint">小窗播放页任意区域向下滑动进入全屏</string>
     <string name="player_auto_kernel">自动（Media3 优先）</string>
+    <string name="detail_poster_choose">选择海报</string>
+    <string name="detail_poster_reset">恢复默认海报</string>
+    <string name="rating_display_settings">评分显示与排序</string>
+    <string name="rating_platform_douban">豆瓣</string>
+    <string name="rating_platform_audience">观众评分</string>
+    <string name="rating_move_up">上移</string>
+    <string name="detail_recommendations">猜你喜欢</string>
+    <string name="player_skip_intro">跳过片头</string>
+    <string name="player_skip_outro">跳过片尾</string>
+    <string name="player_skip_dismiss">关闭提示</string>
+    <string name="settings_smart_skip">智能跳过片头片尾</string>
+    <string name="settings_smart_skip_intro">识别片头</string>
+    <string name="settings_smart_skip_outro">识别片尾</string>
+    <string name="settings_smart_skip_auto_intro">自动跳过片头</string>
+    <string name="settings_smart_skip_auto_outro">自动跳过片尾</string>
+    <string name="settings_smart_skip_prompts">显示跳过提示</string>
+    <string name="poster_portrait">竖屏海报</string>
+    <string name="poster_backdrop">横屏背景</string>
+    <string name="poster_language_all">全部语言</string>
+    <string name="poster_textless">无文字</string>
+    <string name="poster_chinese">中文</string>
+    <string name="poster_original">原始语言</string>
+    <string name="poster_series">整部剧集</string>
+    <string name="poster_season">第 %1$d 季</string>
+    <string name="poster_no_matching">暂无符合条件的海报</string>
+    <string name="home_art_titles">影片艺术字标题</string>
+    <string name="home_dual_atmosphere">双层氛围背景</string>
+    <string name="control_size_search">搜索按钮大小</string>
+    <string name="control_size_search_icon">搜索图标大小</string>
+    <string name="hero_font_color">海报文字颜色</string>
+    <string name="hero_font_white">白色</string>
+    <string name="hero_font_black">黑色</string>
 </resources>

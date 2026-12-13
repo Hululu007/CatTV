@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val bundledNode = providers.gradleProperty("CATTV_FULL").orNull == "true"
+
 android {
     namespace = "com.github.avbox.osc"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -17,9 +19,10 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         // Release workflow can override the packaged version.
-        versionCode = (project.findProperty("CATTV_VERSION_CODE") as String?)?.toIntOrNull() ?: 51
-        versionName = (project.findProperty("CATTV_VERSION_NAME") as String?) ?: "1.3.8"
+        versionCode = (project.findProperty("CATTV_VERSION_CODE") as String?)?.toIntOrNull() ?: 71
+        versionName = (project.findProperty("CATTV_VERSION_NAME") as String?) ?: "1.3.9"
         multiDexEnabled = true
+        buildConfigField("boolean", "BUNDLED_NODE", bundledNode.toString())
         ndk {
             abiFilters += setOf("arm64-v8a")
         }
@@ -28,6 +31,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            if (!bundledNode) excludes += "**/libnode.so"
         }
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/beans.xml")
@@ -79,7 +83,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            if (providers.gradleProperty("CATTV_TEST_SIGN").orNull == "true") {
+                require(defaultConfig.applicationId == "com.cattv.mobilg")
+                signingConfig = signingConfigs.getByName("debug")
+            } else signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro", "proguard-python.pro")
         }
     }

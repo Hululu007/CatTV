@@ -21,7 +21,6 @@ import kotlinx.coroutines.withContext
 import java.util.ArrayList
 import java.util.Locale
 import java.util.concurrent.Callable
-import java.util.concurrent.Executors
 
 internal class LiveProxyLoader(private val host: Host) {
 
@@ -36,6 +35,16 @@ internal class LiveProxyLoader(private val host: Host) {
     }
 
     companion object {
+        internal fun resolveSourceUrl(url: String, localBase: String): String {
+            val direct = when {
+                url.startsWith("clan://localhost/") -> localBase + "file/" + url.removePrefix("clan://localhost/")
+                url.startsWith("file://") -> localBase + "file/" + url.removePrefix("file://").trimStart('/')
+                else -> url.trim()
+            }
+            val encoded = Uri.parse(direct).getQueryParameter("ext")?.takeIf { it.isNotBlank() } ?: return direct
+            return String(Base64.decode(encoded, Base64.DEFAULT or Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)
+        }
+
         fun isValidProxyUrl(url: String?): Boolean {
             if (url == null || url.isEmpty()) return false
             val lowerUrl = url.trim { it <= ' ' }.lowercase(Locale.US)
@@ -59,23 +68,13 @@ internal class LiveProxyLoader(private val host: Host) {
     }
 
     fun load(url: String) {
-        var realUrl = when {
-            url.startsWith("clan://localhost/") -> com.github.avbox.osc.util.LocalAddress.get() + "file/" + url.removePrefix("clan://localhost/")
-            url.startsWith("file://") -> com.github.avbox.osc.util.LocalAddress.get() + "file/" + url.removePrefix("file://").trimStart('/')
-            else -> url
-        }
-        try {
-            val parsedUrl = Uri.parse(realUrl)
-            realUrl = String(
-                Base64.decode(parsedUrl.getQueryParameter("ext"), Base64.DEFAULT or Base64.URL_SAFE or Base64.NO_WRAP),
-                charset("UTF-8"),
-            )
-        } catch (th: Throwable) {
-            if (!realUrl.startsWith("http://127.0.0.1")) {
-                AppLog.e("echo-live-load-fail url=$realUrl err=$th")
-                host.onEmpty()
-                return
-            }
+        loadScope.coroutineContext.cancelChildren()
+        val realUrl = try {
+            resolveSourceUrl(url, com.github.avbox.osc.util.LocalAddress.get())
+        } catch (error: Exception) {
+            AppLog.e("echo-live-source-url-invalid", error)
+            host.onEmpty()
+            return
         }
         if (!isValidProxyUrl(realUrl)) {
             AppLog.e("echo-live-load-fail url=$realUrl err=invalid-url")
@@ -88,35 +87,29 @@ internal class LiveProxyLoader(private val host: Host) {
         AppLog.i("echo-live-url:$realUrl")
         if (realUrl.contains(".py") || realUrl.contains(".js")) {
             val finalUrl = realUrl
-            val waitResponse = Runnable {
-                val sortJson = BoundedCall.call(Callable {
-                    val sp = ApiConfig.get().getLiveCSP(finalUrl)
-                    SpiderReaper.track(sp) { sp.liveContent(finalUrl) }
-                }, ApiConfig.get().liveConnectTimeoutSeconds * 1000L, "echo-live-proxy")
-                if (sortJson.isNullOrEmpty()) {
-                    AppLog.e("echo-live-load-fail url=$finalUrl err=empty-content")
-                    handler.post { host.onEmpty() }
-                    return@Runnable
-                }
+            loadScope.launch {
                 try {
-                    val livesArray = TxtSubscribe.parseToJsonArray(sortJson)
-                    handler.post {
-                        ApiConfig.get().loadLives(livesArray)
-                        val list = ApiConfig.get().channelGroupList
-                        if (list.isEmpty()) {
-                            AppLog.e("echo-live-load-fail url=$finalUrl err=empty-groups")
-                            host.onEmpty()
-                        } else {
-                            host.onGroupsLoaded(ArrayList(list))
-                        }
+                    val sortJson = withContext(Dispatchers.IO) {
+                        BoundedCall.call(Callable {
+                            val sp = ApiConfig.get().getLiveCSP(finalUrl)
+                            SpiderReaper.track(sp) { sp.liveContent(finalUrl) }
+                        }, ApiConfig.get().liveConnectTimeoutSeconds * 1000L, "echo-live-proxy")
                     }
-                } catch (th: Throwable) {
-                    AppLog.e("echo-live-load-fail url=$finalUrl err=$th")
+                    if (sortJson.isNullOrEmpty()) {
+                        AppLog.e("echo-live-load-fail err=empty-script-content")
+                        host.onEmpty()
+                        return@launch
+                    }
+                    val livesArray = withContext(Dispatchers.IO) { TxtSubscribe.parseToJsonArray(sortJson) }
+                    ApiConfig.get().loadLives(livesArray)
+                    val list = ApiConfig.get().channelGroupList
+                    if (list.isEmpty()) host.onEmpty() else host.onGroupsLoaded(ArrayList(list))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    AppLog.e("echo-live-script-load-fail", error)
+                    host.onEmpty()
                 }
-            }
-            Executors.newSingleThreadExecutor().also {
-                it.execute(waitResponse)
-                it.shutdown()
             }
         } else {
             loadScope.launch {

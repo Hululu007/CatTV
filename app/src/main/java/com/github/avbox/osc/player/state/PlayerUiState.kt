@@ -12,6 +12,12 @@ import com.github.avbox.osc.player.effect.PicturePreset
 import com.github.avbox.osc.player.effect.PictureProfile
 
 class PlayerUiState {
+    var skipMarkers: List<Pair<Float, Float>> by mutableStateOf(emptyList())
+        private set
+    fun updateSkipMarkers(markers: List<Pair<Float, Float>>) {
+        skipMarkers = markers.filter { it.first.isFinite() && it.second.isFinite() && it.first >= 0f && it.second <= 1f && it.first < it.second }.toList()
+    }
+
 
     var playState: PlayState by mutableStateOf(PlayState.IDLE)
         private set

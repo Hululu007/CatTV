@@ -102,7 +102,12 @@ object AppBootstrap {
         }
     }
 
+    private var previousSwitchUrl: String? = null
+
     fun switchVodSubscription(url: String): Boolean {
+        if (previousSwitchUrl != null) return false
+        if (url != ConfigRepository.vodUrl() && _state.value is Boot.Ready)
+            previousSwitchUrl = ConfigRepository.vodUrl()
         val followLive = ApiConfig.isLiveFollowVod()
         if (ConfigRepository.switchVodSource(url)) {
             ApiConfig.get().invalidateLiveConfig()
@@ -127,6 +132,21 @@ object AppBootstrap {
                             dataInitOk = true
                             jarInitOk = true
                         } else {
+                            val previous = previousSwitchUrl
+                            previousSwitchUrl = null
+                            if (previous != null && bootGeneration.isLatest(generation)) {
+                                ConfigRepository.switchVodSource(previous)
+                                ApiConfig.get().invalidateVodConfig()
+                                val restoreError = awaitLoadConfig(false)
+                                if (restoreError == null || restoreError == "-1") {
+                                    if (!ApiConfig.get().getSpider().isNullOrEmpty()) awaitLoadJar()
+                                    SearchSourcesState.refresh()
+                                    subscriptionCidFlow.value = CurrentSubscription.cid()
+                                    _state.value = Boot.Ready(generation)
+                                    toast("接口加载失败，已恢复原接口")
+                                    return@withLock
+                                }
+                            }
                             if (bootGeneration.isLatest(generation)) {
                                 _state.value = Boot.Error(err)
                             }
@@ -146,6 +166,7 @@ object AppBootstrap {
                 if (dataInitOk && jarInitOk && bootGeneration.isLatest(generation)) {
                     ApiConfig.get().warmSearchSpiders()
                     SearchSourcesState.refresh()
+                    previousSwitchUrl = null
                     _state.value = Boot.Ready(generation)
                     if (!offline && !forceFresh) {
                         scheduleConfigRefresh(generation)

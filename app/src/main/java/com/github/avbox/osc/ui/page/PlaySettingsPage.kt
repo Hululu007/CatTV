@@ -46,12 +46,6 @@ private const val DecodeSoft = "软解码" // i18n: keep
 
 @Composable
 fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
-    val config = PlaybackSettingsState.config
-    val context = LocalContext.current
-    var showPrewarmWarning by remember { mutableStateOf(false) }
-    var sliderPreloadDuration by remember(config.preloadDuration) { mutableStateOf(config.preloadDuration) }
-    var sliderCacheSize by remember(config.exoCacheSizeMb) { mutableStateOf(config.exoCacheSizeMb) }
-
     val listState = rememberScrollState()
     AppTopBarScaffold(
         titleContent = {
@@ -74,6 +68,23 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
         ) {
             Spacer(Modifier.height(topPad + 8.dp))
 
+            PlayControls(-1)
+            Spacer(Modifier.height(64.dp))
+        }
+    }
+
+
+}
+
+@Composable
+internal fun PlayControls(section: Int) {
+    val config = PlaybackSettingsState.config
+    val context = LocalContext.current
+    var showPrewarmWarning by remember { mutableStateOf(false) }
+    var sliderPreloadDuration by remember(config.preloadDuration) { mutableStateOf(config.preloadDuration) }
+    var sliderCacheSize by remember(config.exoCacheSizeMb) { mutableStateOf(config.exoCacheSizeMb) }
+
+    if (section == 3 || section == -1) {
             val playerTypes = PlayerCatalog.all().sortedDescending()
             val currentPlayType = if (playerTypes.contains(config.playType)) config.playType else 2
             if (currentPlayType == 3) SettingsGroup(title = stringResource(R.string.player_mpv)) {
@@ -182,10 +193,7 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
                     )
                 }
             }
-
-            Spacer(Modifier.height(28.dp))
-
-            SettingsGroup(title = stringResource(R.string.settings_group_play_behavior)) {
+        SettingsGroup(title = "解码与输出") {
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_play_kernel_prewarm),
@@ -213,62 +221,7 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
                         },
                     )
                 }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_play_prefer_aac),
-                        leadingIconRes = R.drawable.ic_play_aac,
-                        checked = config.preferAac,
-                        onCheckedChange = { PlaybackSettingsState.preferAac = it },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_swipe_fullscreen),
-                        leadingIconRes = R.drawable.ic_detail_fullscreen,
-                        subtitle = stringResource(R.string.settings_swipe_fullscreen_hint),
-                        checked = config.swipeDownFullscreen,
-                        onCheckedChange = { PlaybackSettingsState.swipeDownFullscreen = it },
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_rotate_fullscreen),
-                        leadingIconRes = R.drawable.ic_player_rotate,
-                        subtitle = stringResource(R.string.settings_rotate_fullscreen_hint),
-                        checked = config.rotateAutoFullscreen,
-                        onCheckedChange = { PlaybackSettingsState.rotateAutoFullscreen = it },
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_short_drama),
-                        leadingIconRes = R.drawable.ic_layout_vertical,
-                        subtitle = stringResource(R.string.settings_short_drama_hint),
-                        checked = config.shortDramaMode,
-                        onCheckedChange = { PlaybackSettingsState.shortDramaMode = it },
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_background_playback),
-                        leadingIconRes = R.drawable.ic_background_music_cute,
-                        checked = PlaybackSettingsState.config.backgroundPlayback,
-                        onCheckedChange = { PlaybackSettingsState.backgroundPlayback = it },
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_auto_exit_pip),
-                        leadingIconRes = R.drawable.ic_auto_pip_cute,
-                        checked = config.autoExitPip,
-                        onCheckedChange = { PlaybackSettingsState.autoExitPip = it },
-                    )
-                }
-                SettingsCard(SettingsCardPosition.LAST) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_music_page),
-                        leadingIconRes = R.drawable.ic_music_page,
-                        subtitle = stringResource(R.string.settings_music_page_subtitle),
-                        checked = UiSettingsState.config.musicAutoOpenPage,
-                        onCheckedChange = { UiSettingsState.musicAutoOpenPage = it },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
-
+        }
             SettingsGroup(title = stringResource(R.string.settings_group_preload_cache)) {
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsSwitchRow(
@@ -321,11 +274,88 @@ fun PlaySettingsScreen(onNavigateBack: () -> Unit) {
                     )
                 }
             }
-
-            Spacer(Modifier.height(64.dp))
-        }
     }
+    if (section == 5 || section == -1) SettingsGroup(title = "音轨") {
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_play_prefer_aac),
+                        leadingIconRes = R.drawable.ic_play_aac,
+                        checked = config.preferAac,
+                        onCheckedChange = { PlaybackSettingsState.preferAac = it },
+                    )
+                }
+    }
+    if (section == 4 || section == -1) {
+        SettingsGroup(title = "播放行为") {
+                SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_swipe_fullscreen),
+                        leadingIconRes = R.drawable.ic_detail_fullscreen,
+                        subtitle = stringResource(R.string.settings_swipe_fullscreen_hint),
+                        checked = config.swipeDownFullscreen,
+                        onCheckedChange = { PlaybackSettingsState.swipeDownFullscreen = it },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_rotate_fullscreen),
+                        leadingIconRes = R.drawable.ic_player_rotate,
+                        subtitle = stringResource(R.string.settings_rotate_fullscreen_hint),
+                        checked = config.rotateAutoFullscreen,
+                        onCheckedChange = { PlaybackSettingsState.rotateAutoFullscreen = it },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_short_drama),
+                        leadingIconRes = R.drawable.ic_layout_vertical,
+                        subtitle = stringResource(R.string.settings_short_drama_hint),
+                        checked = config.shortDramaMode,
+                        onCheckedChange = { PlaybackSettingsState.shortDramaMode = it },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_background_playback),
+                        leadingIconRes = R.drawable.ic_background_music_cute,
+                        checked = PlaybackSettingsState.config.backgroundPlayback,
+                        onCheckedChange = { PlaybackSettingsState.backgroundPlayback = it },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_auto_exit_pip),
+                        leadingIconRes = R.drawable.ic_auto_pip_cute,
+                        checked = config.autoExitPip,
+                        onCheckedChange = { PlaybackSettingsState.autoExitPip = it },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.LAST) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_music_page),
+                        leadingIconRes = R.drawable.ic_music_page,
+                        subtitle = stringResource(R.string.settings_music_page_subtitle),
+                        checked = UiSettingsState.config.musicAutoOpenPage,
+                        onCheckedChange = { UiSettingsState.musicAutoOpenPage = it },
+                    )
+                }
+            }
 
+            Spacer(Modifier.height(28.dp))
+
+            val smartSkip by com.github.avbox.osc.util.SmartSkipSettings.config.collectAsState()
+            SettingsGroup(title = stringResource(R.string.settings_smart_skip)) {
+                val rows = listOf(
+                    Triple("smart_skip_intro", R.string.settings_smart_skip_intro, smartSkip.intro),
+                    Triple("smart_skip_outro", R.string.settings_smart_skip_outro, smartSkip.outro),
+                    Triple("smart_skip_auto_intro", R.string.settings_smart_skip_auto_intro, smartSkip.autoIntro),
+                    Triple("smart_skip_auto_outro", R.string.settings_smart_skip_auto_outro, smartSkip.autoOutro),
+                    Triple("smart_skip_prompts", R.string.settings_smart_skip_prompts, smartSkip.prompts),
+                )
+                rows.forEachIndexed { index, row ->
+                    SettingsCard(when (index) { 0 -> SettingsCardPosition.FIRST; rows.lastIndex -> SettingsCardPosition.LAST; else -> SettingsCardPosition.MIDDLE }) {
+                        SettingsSwitchRow(
+                            title = stringResource(row.second),
+                            leadingIconRes = R.drawable.player_ic_params_time,
+                            checked = row.third,
+                            onCheckedChange = { com.github.avbox.osc.util.SmartSkipSettings.update(row.first, it) },
+                        )
+                    }
+                }
+            }
+    }
     if (showPrewarmWarning) {
         AVBoxAlertDialog(
             onDismissRequest = { showPrewarmWarning = false },

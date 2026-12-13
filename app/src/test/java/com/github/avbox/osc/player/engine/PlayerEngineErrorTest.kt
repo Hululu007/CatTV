@@ -11,6 +11,20 @@ import org.junit.Test
 
 class PlayerEngineErrorTest {
 
+    @Test
+    fun dolbyConversionFailureUsesVideoDecodeFallback() {
+        val error = PlaybackException("conversion", RuntimeException(DolbyVisionSampleException("invalid RPU")), PlaybackException.ERROR_CODE_UNSPECIFIED)
+        assertEquals(PlayerEngine.ERROR_KIND_DECODE, PlayerEngine.classifyPlaybackError(error))
+        assertEquals(PlayerEngine.ERROR_TRACK_VIDEO, PlayerEngine.classifyTrackKind(error))
+    }
+
+    @Test
+    fun unrelatedRuntimeFailureIsNotMisclassifiedAsDecode() {
+        val error = PlaybackException("unrelated", IllegalStateException("other"), PlaybackException.ERROR_CODE_UNSPECIFIED)
+        assertEquals(PlayerEngine.ERROR_KIND_UNKNOWN, PlayerEngine.classifyPlaybackError(error))
+        assertEquals(PlayerEngine.ERROR_TRACK_UNKNOWN, PlayerEngine.classifyTrackKind(error))
+    }
+
     private fun error(code: Int): PlaybackException = PlaybackException("m", null, code, Bundle())
 
     @Test

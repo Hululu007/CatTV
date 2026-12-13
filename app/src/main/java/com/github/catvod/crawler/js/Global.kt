@@ -80,7 +80,8 @@ class Global {
     @Function
     fun js2Proxy(dynamic: Boolean?, siteType: Int?, siteKey: String?, url: String?, headers: JSObject): String {
         val local = dynamic == null || !dynamic
-        return getProxy(local) + "&from=catvod" + "&siteType=" + siteType + "&siteKey=" + siteKey + "&header=" + URLEncoder.encode(headers.stringify()) + "&url=" + URLEncoder.encode(url)
+        val routingKey = com.github.avbox.osc.util.JsProxyRoute.siteKey(this.siteKey, siteKey)
+        return getProxy(local) + "&from=catvod" + "&siteType=" + siteType + "&siteKey=" + URLEncoder.encode(routingKey, "UTF-8") + "&header=" + URLEncoder.encode(headers.stringify()) + "&url=" + URLEncoder.encode(url)
     }
 
     @Keep

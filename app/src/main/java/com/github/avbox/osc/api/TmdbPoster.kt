@@ -27,8 +27,8 @@ object TmdbPoster {
 
     private const val CACHE_KEY_PREFIX = "cache_tmdb_"
     private const val HITS_CACHE_PREFIX = "cache_tmdb_hits_"
-    private const val IMAGES_CACHE_PREFIX = "cache_tmdb_images_"
-    private const val LOGOS_CACHE_PREFIX = "cache_tmdb_logos_"
+    private const val IMAGES_CACHE_PREFIX = "cache_tmdb_images_v2_"
+    private const val LOGOS_CACHE_PREFIX = "cache_tmdb_logos2_"
     private const val DETAIL_CACHE_PREFIX = "cache_tmdb_detail3_"
     private const val EPISODES_CACHE_PREFIX = "cache_tmdb_episodes2_"
     private const val SEASON_CACHE_PREFIX = "cache_tmdb_season_"
@@ -183,7 +183,8 @@ object TmdbPoster {
         for (candidate in nameCandidates(name, altName)) {
             val hits = ensureHits(candidate) ?: continue
             val best = pickBestWithAlias(hits, candidate, year) ?: continue
-            return ensureLogos(best.mediaType, best.id).firstOrNull().orEmpty()
+            val language = ensureDetail(best.mediaType, best.id)?.originalLanguage
+            return ensureLogos(best.mediaType, best.id, language).firstOrNull().orEmpty()
         }
         return ""
     }
@@ -499,12 +500,12 @@ object TmdbPoster {
         return decodeFreshImages(raw)
     }
 
-    private suspend fun ensureLogos(mediaType: String, id: Int): List<String> {
+    private suspend fun ensureLogos(mediaType: String, id: Int, language: String? = null): List<String> {
         val key = logosKey(mediaType, id)
         val cached = cachedLogosById(mediaType, id)
         if (cached != null) return cached
         if (!isActive() || onBackoff()) return emptyList()
-        val raw = requestShared(key) { fetchLogos(mediaType, id) } ?: return emptyList()
+        val raw = requestShared(key) { fetchLogos(mediaType, id, language) } ?: return emptyList()
         writeCached(key, raw)
         return decodeFreshImages(raw)
     }
@@ -643,9 +644,9 @@ object TmdbPoster {
         }
     }
 
-    private suspend fun fetchLogos(mediaType: String, id: Int): String? = semaphore.withPermit {
+    private suspend fun fetchLogos(mediaType: String, id: Int, language: String?): String? = semaphore.withPermit {
         try {
-            val paths = clientFactory().logos(readApiKey(), readApiBase(), mediaType, id)
+            val paths = clientFactory().logosForLanguage(readApiKey(), readApiBase(), mediaType, id, language)
             AppLog.i("echo-tmdb logos id=$id media=$mediaType count=${paths.size}")
             if (paths.isEmpty()) negativeValue() else paths.joinToString(LIST_SEPARATOR)
         } catch (e: CancellationException) {
@@ -742,6 +743,61 @@ object TmdbPoster {
     } catch (e: Exception) {
         AppLog.e("TmdbPoster", e)
         ""
+    }
+
+    private val recommendationsLock = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun posterChoices(mediaType: String, id: Int, season: Int?): List<com.github.avbox.osc.bean.TmdbPosterChoice> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (!isActive() || id <= 0 || mediaType !in listOf("movie", "tv")) return@withContext emptyList()
+        val key = "cache_tmdb_poster_choices_${mediaType}_${id}_${season}_${MD5.encode(readApiBase())}"
+        semaphore.withPermit {
+            var previous = emptyList<com.github.avbox.osc.bean.TmdbPosterChoice>()
+            kvGetString(key)?.let { raw ->
+                try {
+                    val cache = org.json.JSONObject(raw)
+                    previous = TmdbApi.parsePosterChoices(cache.getString("document"))
+                    if (System.currentTimeMillis() - cache.getLong("at") in 0 until 86_400_000L) return@withPermit previous
+                } catch (error: Exception) { AppLog.e("Poster choice cache could not be parsed") }
+            }
+            try {
+                val document = TmdbApi.posterChoiceDocument(readApiKey(), readApiBase(), mediaType, id, season)
+                val choices = TmdbApi.parsePosterChoices(document)
+                kvPutString(key, org.json.JSONObject().put("at", System.currentTimeMillis()).put("document", document).toString())
+                choices
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { AppLog.e("Poster choices failed: " + error.javaClass.simpleName); previous }
+        }
+    }
+
+    suspend fun recommendations(mediaType: String, id: Int): List<TmdbSearchHit> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (id <= 0 || mediaType !in listOf("movie", "tv") || !isActive()) return@withContext emptyList()
+        val key = "cache_tmdb_recommendations_v1_${mediaType}_${id}_${MD5.encode(readApiBase())}_${java.util.Locale.getDefault().toLanguageTag()}"
+        recommendationsLock.lock()
+        try {
+            var previous = emptyList<TmdbSearchHit>()
+            val raw = kvGetString(key)
+            if (!raw.isNullOrEmpty()) try {
+                val saved = org.json.JSONObject(raw)
+                previous = gson.fromJson<List<TmdbSearchHit>>(saved.getString("items"), hitsType).orEmpty()
+                val age = System.currentTimeMillis() - saved.getLong("at")
+                if (age in 0 until 24L * 60 * 60 * 1000) return@withContext previous
+            } catch (error: Exception) {
+                AppLog.e("Recommendation cache could not be parsed")
+            }
+            try {
+                val fresh = TmdbApi.recommendations(readApiKey(), readApiBase(), mediaType, id)
+                    .filter { it.id != id || it.mediaType != mediaType }
+                kvPutString(key, org.json.JSONObject().put("at", System.currentTimeMillis()).put("items", gson.toJson(fresh, hitsType)).toString())
+                fresh
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.e("Recommendation refresh failed: " + error.javaClass.simpleName)
+                previous
+            }
+        } finally {
+            recommendationsLock.unlock()
+        }
     }
 
     private fun kvGetString(key: String): String? {

@@ -82,8 +82,13 @@ class EngineRenderersFactory(
             out,
         )
         for (i in firstRendererIndex until out.size) {
+            val outputRenderer = out[i]
+            if (out[i] is MediaCodecVideoRenderer) {
+                out[i] = DolbyVisionRenderer(out[i], DolbyVisionCompatibility(context.applicationContext))
+            }
             videoRendererIndices.add(i)
-            videoRendererSink.add(out[i])
+            videoRendererSink.add(outputRenderer)
+            AppLog.i("echo-exo-video-renderer-registered: index=$i name=${out[i].javaClass.name}")
         }
     }
 

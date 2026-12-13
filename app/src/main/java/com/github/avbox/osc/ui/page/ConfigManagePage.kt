@@ -75,7 +75,6 @@ import com.github.avbox.osc.ui.components.SettingsCard
 import com.github.avbox.osc.ui.components.SettingsCardPosition
 import com.github.avbox.osc.ui.components.SettingsGroup
 import com.github.avbox.osc.ui.components.clearFocusOnDrag
-import com.github.avbox.osc.ui.components.RowLeadingIcon
 import com.github.avbox.osc.ui.components.SettingsOptionRow
 import com.github.avbox.osc.ui.components.SettingsSwitch
 import com.github.avbox.osc.ui.components.SettingsSwitchRow
@@ -92,10 +91,10 @@ private fun badgeText(name: String, url: String, emptyText: String): String = wh
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ConfigManageScreen(onNavigateBack: () -> Unit) {
+fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val vm: ConfigManageViewModel = viewModel(factory = ConfigManageViewModel.defaultFactory())
-    var mode by rememberSaveable { mutableStateOf(ConfigMode.Vod) }
+    var mode by rememberSaveable { mutableStateOf(ConfigMode.entries.firstOrNull { it.name == initialMode } ?: ConfigMode.Vod) }
     var addDialogOpen by remember { mutableStateOf(false) }
     var repoSheetOpen by remember { mutableStateOf(false) }
     val sourceStats by vm.sourceStats.collectAsState()
@@ -568,7 +567,6 @@ private fun SubscribeCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RowLeadingIcon(R.drawable.ic_subscribe_source, enabled = true)
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -597,6 +595,7 @@ private fun SubscribeCard(
                 androidx.compose.material3.TextButton(onClick = onRetest, enabled = !probing, modifier = Modifier.widthIn(max = 110.dp)) {
                     Text(
                         text = if (probing) stringResource(R.string.config_probe_loading)
+                            else if (probeResult?.success == true && probeResult.siteCount == -1) "${probeResult.latencyMs} ms · 校验文件可用"
                             else if (probeResult?.success == true) stringResource(R.string.config_probe_latency, probeResult.latencyMs, probeResult.siteCount)
                             else stringResource(R.string.config_probe_failed),
                         color = when {

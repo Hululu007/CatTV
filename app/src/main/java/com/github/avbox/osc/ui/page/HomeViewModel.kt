@@ -57,6 +57,28 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         if (HistoryHelper.isIncognito()) null else percents[com.github.avbox.osc.data.PlaybackProgress.key(video.sourceKey, video.id)]
 
 
+    fun heroOverview(video: Movie.Video): String =
+        TmdbPoster.cachedDetail(video.name, video.year, video.en)?.overview.orEmpty().replace('\n', ' ').trim()
+
+    suspend fun heroArtwork(video: Movie.Video, wide: Boolean = false): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (wide) {
+            val backdrops = TmdbPoster.cachedBackdrops(video.name, video.year, video.en)
+                ?: TmdbPoster.resolveBackdrops(video.name, video.year, video.en)
+            backdrops.firstOrNull { it.isNotBlank() }?.let { return@withContext it }
+        }
+        val detail = TmdbPoster.cachedDetail(video.name, video.year, video.en)
+            ?: TmdbPoster.resolveDetail(video.name, video.year, video.en)
+            ?: return@withContext ""
+        val choices = TmdbPoster.posterChoices(detail.mediaType ?: return@withContext "", detail.tmdbId, null)
+        choices.firstOrNull { it.backdrop == wide && it.language == null }?.path
+            ?: choices.firstOrNull { it.backdrop == wide }?.path
+            ?: choices.firstOrNull { it.language == null }?.path.orEmpty()
+    }
+
+    suspend fun heroLogo(video: Movie.Video): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        TmdbPoster.resolveLogo(video.name, video.year, video.en)
+    }
+
     suspend fun heroRatings(video: Movie.Video, onRatings: (Map<String, Double>) -> Unit) {
         val source = ApiConfig.get().getSource(video.sourceKey)
         val isDouban = com.github.avbox.osc.sourcedata.SourceHelper.isDoubanSource(source)
@@ -283,10 +305,63 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         loadHome()
     }
 
+    fun filterResourceSites(sites: List<SourceBean>, query: String): List<SourceBean> =
+        com.github.avbox.osc.net.SiteSearch.filter(sites, query)
+
+    internal suspend fun subscriptionKinds(items: List<SubscribeSource>, active: SubscribeSource?, sites: List<SourceBean>) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = com.github.avbox.osc.base.App.getInstance()?.filesDir
+            items.associateWith { item ->
+                val body = runCatching {
+                    val key = com.github.avbox.osc.util.MD5.encode(item.url)
+                    if (dir == null || key.isNullOrBlank()) "" else java.io.File(dir, key)
+                        .takeIf { it.isFile && it.length() in 1L..4_194_304L }?.readText().orEmpty()
+                }.getOrDefault("")
+                subscriptionKind(item.url, body, if (item == active) sites.map { it.api.orEmpty() } else emptyList())
+            }
+        }
+
+    fun isCatSubscription(sites: List<SourceBean>): Boolean =
+        sites.any { it.api?.startsWith("cattv-node://") == true }
+
     fun isSubscribeDisabled(item: SubscribeSource): Boolean = BootGuard.isDisabledSource(item.url)
 
     fun switchSubscribe(item: SubscribeSource) {
         AppBootstrap.switchVodSubscription(item.url)
+    }
+
+    private val siteSlots = kotlinx.coroutines.sync.Semaphore(3)
+    private val pingClient by lazy {
+        okhttp3.OkHttpClient.Builder().callTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(false).build()
+    }
+
+    suspend fun siteLatency(site: SourceBean): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val api = site.api.orEmpty()
+        siteSlots.acquire()
+        try {
+            val start = System.nanoTime()
+            when {
+                api.startsWith("cattv-node://") -> {
+                    val spider = com.github.avbox.osc.runtime.node.NodeSourceRuntime.spider(api, site.ext)
+                    if (spider.homeContent(false).isBlank()) return@withContext "无响应"
+                }
+                api.startsWith("https://") || api.startsWith("http://") -> {
+                    val request = com.github.avbox.osc.net.sourceRequest(api).newBuilder().head().build()
+                    pingClient.newCall(request).execute().close()
+                }
+                else -> return@withContext "不支持测速"
+            }
+            "${((System.nanoTime() - start) / 1_000_000).coerceAtLeast(1)} ms"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: java.net.SocketTimeoutException) {
+            "超时"
+        } catch (_: Exception) {
+            "未测通"
+        } finally {
+            siteSlots.release()
+        }
     }
 
     fun refreshSubscribes() {
@@ -347,6 +422,15 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         }
         requestPartition(partition, Partition.FIRST_PAGE)
     }
+
+    fun parseNames() = ApiConfig.get().parseBeanList.map { it.name.orEmpty() }
+    fun defaultParseName() = ApiConfig.get().defaultParseBean?.name.orEmpty()
+    fun chooseParse(name: String) {
+        val api = ApiConfig.get()
+        api.parseBeanList.firstOrNull { it.name == name }?.let { api.setDefaultParse(it) }
+    }
+
+    fun reloadSubscription() = AppBootstrap.onApiUrlChanged()
 
     fun retrySort() {
         val key = loadingSourceKey ?: return
@@ -439,7 +523,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
             _rec.value = Rec(PartitionState.Empty, emptyList())
         }
 
-        val visible = adjusted.filter { it.id != "my0" }
+        val visible = adjusted.filter { it.id != "my0" }.distinctBy { it.id.orEmpty() }
         if (visible.isEmpty() && absXml != null && absXml.videoList.isNullOrEmpty()) {
             if (!sortRetried) {
                 sortRetried = true

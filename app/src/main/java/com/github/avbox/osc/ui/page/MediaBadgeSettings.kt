@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.RadioButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,11 +29,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 @Composable
 internal fun MediaBadgeSettings(onDismiss: () -> Unit) {
     val display = MediaBadges.display
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     fun runPackAction(action: suspend () -> Unit) {
+        if (loading) return
         loading = true
         error = false
         scope.launch {
@@ -101,6 +103,12 @@ internal fun MediaBadgeSettings(onDismiss: () -> Unit) {
                         selected = MediaBadges.packUrl == savedUrl,
                         enabled = !loading,
                         onSelect = { runPackAction { MediaBadges.selectPack(savedUrl) } },
+                        onRefresh = {
+                            runPackAction {
+                                val changed = MediaBadges.refreshPack(savedUrl)
+                                android.widget.Toast.makeText(context, if (changed) "徽章包已更新" else "已是最新版本", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         onDelete = { runPackAction { MediaBadges.deletePack(savedUrl) } },
                     )
                 }
@@ -119,6 +127,7 @@ private fun BadgePackOption(
     enabled: Boolean,
     onSelect: () -> Unit,
     url: String? = null,
+    onRefresh: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
     Row(
@@ -126,8 +135,7 @@ private fun BadgePackOption(
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
             if (url != null) {
                 SelectionContainer {
@@ -135,6 +143,8 @@ private fun BadgePackOption(
                 }
             }
         }
+        if (selected) Text("✓")
+        if (onRefresh != null) TextButton(onClick = onRefresh, enabled = enabled) { Text("更新") }
         if (onDelete != null) {
             TextButton(onClick = onDelete, enabled = enabled) {
                 Text(stringResource(R.string.common_delete))

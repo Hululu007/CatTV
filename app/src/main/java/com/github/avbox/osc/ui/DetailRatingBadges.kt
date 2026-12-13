@@ -49,9 +49,10 @@ private enum class RatingBadge(
 }
 
 @Composable
-internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color, alwaysShowDouban: Boolean = false) {
+internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color, alwaysShowDouban: Boolean = false, compact: Boolean = false, startAligned: Boolean = false) {
     val unavailable = stringResource(R.string.detail_rating_unavailable)
-    val badges = RatingBadge.entries.mapNotNull { badge ->
+    val display = com.github.avbox.osc.util.RatingDisplaySettings
+    val badges = RatingBadge.entries.filter { display.visible(it.source) }.sortedBy { display.order.indexOf(it.source) }.mapNotNull { badge ->
         val number = ratings[badge.source]?.let(badge::formatted)
         if (number != null) badge to number
         else if (alwaysShowDouban && badge == RatingBadge.Douban) badge to unavailable
@@ -60,7 +61,7 @@ internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color
     if (badges.isEmpty()) return
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 9.dp, if (startAligned) Alignment.Start else Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(3.dp),
         maxItemsInEachRow = 5,
     ) {
@@ -81,7 +82,7 @@ internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color
                     color = badge.labelColor,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelSmall,
-                    fontSize = if (badge.colors.isEmpty()) 13.sp else 10.sp,
+                    fontSize = if (badge.colors.isEmpty()) { if (compact) 11.sp else 13.sp } else { if (compact) 9.sp else 10.sp },
                     lineHeight = 13.sp,
                     letterSpacing = 0.sp,
                     modifier = if (sourceName == null) labelModifier else labelModifier.semantics { contentDescription = sourceName },
@@ -89,10 +90,10 @@ internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color
                 Text(
                     text = number,
                     color = numberColor,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = if (compact) FontWeight.Medium else FontWeight.Bold,
                     style = MaterialTheme.typography.titleSmall,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
+                    fontSize = if (compact) 12.sp else 13.sp,
+                    lineHeight = if (compact) 15.sp else 16.sp,
                 )
             }
         }

@@ -38,9 +38,15 @@ internal fun HomeHeroBackdrop(
     pic: String,
     scrimColor: Color,
     modifier: Modifier = Modifier,
+    immersive: Boolean = false,
+    fallback: String? = null,
 ) {
+    if (immersive) {
+        AmbientPoster(pic, modifier, home = true, fallback = fallback)
+        return
+    }
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val heroFraction = heroSpotlightHeight(screenHeightDp).value / screenHeightDp
+    val heroFraction = responsiveHeroHeight(screenHeightDp).value / screenHeightDp
     val scrimStops = remember(heroFraction) {
         arrayOf(0f to HOME_HERO_BACKDROP_TOP_SCRIM) +
             HeroSpotlightFadeStops.map { (position, alpha) ->
@@ -57,7 +63,7 @@ internal fun HomeHeroBackdrop(
     ) {
         Crossfade(
             targetState = pic,
-            animationSpec = tween(200),
+            animationSpec = tween(450),
             label = "homeHeroBackdrop",
         ) { target ->
             if (target.isNotEmpty()) {
@@ -65,6 +71,8 @@ internal fun HomeHeroBackdrop(
                     name = null,
                     pic = target,
                     size = PosterSize.LARGE,
+                    resolveTmdb = false,
+            fadeImage = false,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {

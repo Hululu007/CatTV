@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +18,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -38,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.github.avbox.osc.R
 import com.github.avbox.osc.ui.DetailRatingBadges
 import com.github.avbox.osc.bean.Movie
@@ -58,66 +64,104 @@ private const val HERO_SPOTLIGHT_PAGES_PER_SET = 100_000
 
 private const val HERO_SPOTLIGHT_HEIGHT_RATIO = 0.58f
 
+internal val TabletFadeStops = arrayOf(0f to 0f, .8f to 0f, .91f to .22f, 1f to 1f)
+
 internal val HeroSpotlightFadeStops = arrayOf(
-    0.45f to 0f,
-    0.55f to 0.22f,
-    0.65f to 0.47f,
-    0.75f to 0.70f,
-    0.85f to 0.90f,
+    0.52f to 0f,
+    0.60f to 0.08f,
+    0.69f to 0.29f,
+    0.78f to 0.60f,
+    0.86f to 0.85f,
     0.93f to 0.975f,
     1f to 1f,
+)
+
+internal val AmbientFadeStops = arrayOf(
+    0f to 0f,
+    .38f to 0f,
+    .58f to .22f,
+    .78f to .65f,
+    .96f to 1f,
 )
 
 private val HeroSpotlightMinHeight = 360.dp
 
 private val HeroSpotlightMaxHeight = 560.dp
 
-internal fun heroSpotlightHeight(screenHeightDp: Int): Dp =
-    (screenHeightDp * HERO_SPOTLIGHT_HEIGHT_RATIO).dp
+internal fun pinnedArtworkOpacity(offset: Int, height: Float): Float {
+    if (height <= 0f) return 1f
+    val progress = (offset / (height * .52f)).coerceIn(0f, 1f)
+    return 1f - progress * progress * (3f - 2f * progress)
+}
+
+internal fun posterShift(page: Int, current: Int, fraction: Float, width: Float): Float =
+    ((current - page) + fraction).coerceIn(-1f, 1f) * width * .5f
+
+internal fun Modifier.posterParallax(pager: androidx.compose.foundation.pager.PagerState, page: Int): Modifier =
+    clipToBounds().graphicsLayer {
+        translationX = posterShift(page, pager.currentPage, pager.currentPageOffsetFraction, size.width)
+    }
+
+@Composable
+internal fun responsiveHeroHeight(height: Int, dual: Boolean = false): Dp {
+    val layout = com.github.avbox.osc.ui.adaptive()
+    return if (layout.tablet) layout.hero.dp else heroSpotlightHeight(height, dual)
+}
+
+internal fun heroSpotlightHeight(screenHeightDp: Int, dual: Boolean = false): Dp =
+    (screenHeightDp * (if (dual) 0.68f else HERO_SPOTLIGHT_HEIGHT_RATIO)).dp
         .coerceIn(HeroSpotlightMinHeight, HeroSpotlightMaxHeight)
 
 @Composable
+internal fun rememberHeroPager(count: Int): androidx.compose.foundation.pager.PagerState {
+    return rememberPagerState(
+        initialPage = count * (HERO_SPOTLIGHT_PAGES_PER_SET / 2),
+        pageCount = { count * HERO_SPOTLIGHT_PAGES_PER_SET },
+    )
+}
+
+@Composable
 fun HeroSpotlight(
+    pagerState: androidx.compose.foundation.pager.PagerState,
     videos: List<Movie.Video>,
     backdropColor: Color,
     onBackdropSeed: (Int?) -> Unit,
-    onPosterPic: (String) -> Unit,
+    onPosterPic: (String, String?) -> Unit,
     onCardClick: (Movie.Video) -> Unit,
     modifier: Modifier = Modifier,
     fadeToBackdrop: Boolean = false,
+    scrollOffset: () -> Int = { 0 },
     loadRatings: suspend (Movie.Video, (Map<String, Double>) -> Unit) -> Unit = { _, _ -> },
+    cachedOverview: (Movie.Video) -> String = { "" },
+    loadArtwork: suspend (Movie.Video) -> String = { "" },
+    loadLogo: suspend (Movie.Video) -> String = { "" },
     loadDoubanRating: suspend (Movie.Video) -> Double? = { null },
 ) {
     if (videos.isEmpty()) return
     val count = videos.size
-    val pagerState = rememberPagerState(
-        initialPage = count * (HERO_SPOTLIGHT_PAGES_PER_SET / 2),
-        pageCount = { count * HERO_SPOTLIGHT_PAGES_PER_SET },
-    )
+    val dual by com.github.avbox.osc.util.HomeSettings.dualAtmosphere.collectAsState()
+    val immersive = dual && fadeToBackdrop
     val lifecycleOwner = LocalLifecycleOwner.current
     val dragging by pagerState.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(lifecycleOwner, pagerState, count, dragging, pagerState.settledPage) {
+    LaunchedEffect(lifecycleOwner, pagerState, count, dragging, pagerState.settledPage, immersive) {
         if (count <= 1 || dragging) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 delay(5000)
-                if (!pagerState.isScrollInProgress) {
+                if (!pagerState.isScrollInProgress && (!immersive || scrollOffset() == 0)) {
                     val next = (pagerState.currentPage + 1).takeIf { it < pagerState.pageCount } ?: count * (HERO_SPOTLIGHT_PAGES_PER_SET / 2)
                     pagerState.animateScrollToPage(next)
                 }
             }
         }
     }
-    val heroHeight = heroSpotlightHeight(LocalConfiguration.current.screenHeightDp)
-    val current = videos[pagerState.currentPage % count]
+    val window = com.github.avbox.osc.ui.adaptive()
+    val split = window.split
+    val extension = window.heroExtension.dp
+    val heroHeight = responsiveHeroHeight(LocalConfiguration.current.screenHeightDp, dual && fadeToBackdrop)
     val scope = rememberCoroutineScope()
     var pendingPic by remember { mutableStateOf<String?>(null) }
-    var settledPage by remember { mutableStateOf(pagerState.settledPage) }
-
-    LaunchedEffect(pagerState, videos) {
-        snapshotFlow { pagerState.settledPage }.collect { settledPage = it }
-    }
-
+    val settledPage = pagerState.settledPage
     val settledVideo = videos[settledPage % count]
     var fetchedRatings by remember(settledVideo) { mutableStateOf(emptyMap<String, Double>()) }
     LaunchedEffect(settledVideo) { loadRatings(settledVideo) { fetchedRatings = it } }
@@ -127,26 +171,80 @@ fun HeroSpotlight(
             fetchedDouban = loadDoubanRating(settledVideo)
         }
     }
+    val artTitles by com.github.avbox.osc.util.HomeSettings.artTitles.collectAsState()
+    val tablet = com.github.avbox.osc.ui.adaptive().tablet
+    val heroSize = rememberHeroImageSizes().let { if (tablet) it.backdrop else it.poster }
+    val imageWidth = if (tablet) with(androidx.compose.ui.platform.LocalDensity.current) {
+        LocalConfiguration.current.screenWidthDp.dp.roundToPx().coerceIn(640, 1920)
+    } else 480
+    val imageHeight = if (tablet) imageWidth * 9 / 16 else 720
+    val artworkCache = remember(videos, artTitles, tablet) { androidx.compose.runtime.mutableStateMapOf<Movie.Video, Pair<String, String>>() }
+    val heroArtwork = artworkCache[settledVideo]?.first.orEmpty()
+    val imageContextForArtwork = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(settledVideo, artTitles, tablet) {
+        if ((tablet || artTitles) && !artworkCache.containsKey(settledVideo)) {
+            val artwork = loadArtwork(settledVideo)
+            val logo = if (artTitles && artwork.isNotEmpty()) loadLogo(settledVideo) else ""
+            if (artwork.isNotEmpty()) {
+                val result = coil3.SingletonImageLoader.get(imageContextForArtwork).execute(
+                    coil3.request.ImageRequest.Builder(imageContextForArtwork).data(tmdbUrlOf(artwork, heroSize)).size(imageWidth, imageHeight).build())
+                if (result !is coil3.request.SuccessResult) return@LaunchedEffect
+            }
+            snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+            artworkCache[settledVideo] = artwork to logo
+        }
+    }
+    val imageContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(settledVideo, artTitles, videos, tablet) {
+        delay(800)
+        val next = videos[(settledPage + 1) % count]
+        val loader = coil3.SingletonImageLoader.get(imageContext)
+        val requests = mutableListOf<coil3.request.Disposable>()
+        try {
+            next.pic?.takeIf { it.isNotBlank() }?.let {
+                requests += loader.enqueue(coil3.request.ImageRequest.Builder(imageContext).data(it).size(imageWidth, imageHeight).build())
+            }
+            if ((tablet || artTitles) && !artworkCache.containsKey(next)) {
+                val artwork = loadArtwork(next)
+                val logo = if (artTitles && artwork.isNotEmpty()) loadLogo(next) else ""
+                artworkCache[next] = artwork to logo
+                artwork.takeIf { it.isNotEmpty() }?.let {
+                    requests += loader.enqueue(coil3.request.ImageRequest.Builder(imageContext).data(tmdbUrlOf(it, heroSize)).size(imageWidth, imageHeight).build())
+                }
+            }
+            if (artTitles) artworkCache[next]?.second?.takeIf { it.isNotEmpty() }?.let {
+                requests += loader.enqueue(coil3.request.ImageRequest.Builder(imageContext).data(com.github.avbox.osc.util.TmdbImages.logoUrl(it)).size(600, 240).build())
+            }
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            requests.forEach { it.dispose() }
+        }
+    }
     val settledPic = settledVideo.pic
-    val heroSize = rememberHeroImageSizes().poster
+
     val settledTmdbPath = if (settledVideo.sourceKey == TMDB_SOURCE_KEY) {
         null
     } else {
         LocalTmdbPosterLookup.current(settledVideo.name, settledVideo.year, settledVideo.en)
     }
-    val settledUrl = settledTmdbPath
-        ?.takeIf { it.isNotEmpty() }
-        ?.let { tmdbUrlOf(it, heroSize) }
-        ?: settledPic
+    val pinnedPaths = remember(videos, tablet, artTitles) { mutableMapOf<Movie.Video, String>() }
+    fun stablePath(video: Movie.Video, candidate: String?): String? {
+        if (tablet || video.pic.isNullOrBlank()) return candidate
+        return pinnedPaths.getOrPut(video) { candidate.orEmpty() }.takeIf { it.isNotEmpty() }
+    }
+    val settledPath = stablePath(settledVideo, heroArtwork.takeIf { it.isNotEmpty() } ?: settledTmdbPath?.takeIf { it.isNotEmpty() })
+    val settledUrl = settledPath?.let { tmdbUrlOf(it, heroSize) } ?: settledPic
 
     LaunchedEffect(settledPage, settledUrl) {
-        val hit = HomeBackdrop.has(settledPic)
+        if (!settledUrl.isNullOrBlank()) onPosterPic(settledUrl, settledPic)
+        val hit = HomeBackdrop.has(settledUrl)
         AppLog.i("echo-home-backdrop settle page=$settledPage hit=$hit pic=${settledPic.orEmpty().takeLast(24)}")
-        onPosterPic(settledUrl.orEmpty())
+
         if (hit) {
-            onBackdropSeed(HomeBackdrop.seedOf(settledPic))
+            pendingPic = null
+            onBackdropSeed(HomeBackdrop.seedOf(settledUrl))
         } else {
-            pendingPic = settledPic
+            pendingPic = settledUrl
         }
     }
 
@@ -157,22 +255,55 @@ fun HeroSpotlight(
     ) {
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize()
+                .then(if (split) Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
+                    .requiredHeight(heroHeight + extension) else Modifier)
+                .then(
+                if (immersive) Modifier.drawWithContent {
+                    val offset = scrollOffset().toFloat()
+                    drawContext.canvas.save()
+                    try {
+                        drawContext.canvas.translate(0f, offset)
+                        drawContent()
+                    } finally {
+                        drawContext.canvas.restore()
+                    }
+                } else Modifier,
+            ),
             beyondViewportPageCount = 1,
         ) { page ->
             val video = videos[page % count]
+            val candidatePath = artworkCache[video]?.first?.takeIf { it.isNotEmpty() }
+                ?: if (video.sourceKey == TMDB_SOURCE_KEY) null else LocalTmdbPosterLookup.current(video.name, video.year, video.en)?.takeIf { it.isNotEmpty() }
+            val pagePath = stablePath(video, candidatePath)
+            val pageUrl = pagePath?.let { tmdbUrlOf(it, heroSize) } ?: video.pic
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
+                    .clickable { onCardClick(video) },
+            ) {
+                VodPoster(
+                    name = video.name,
+                    pic = video.pic,
+                    tmdbPath = pagePath,
+                    preferredUrl = if (tablet && pagePath != null) pageUrl else null,
+                    tabletHero = tablet,
+            fadeImage = false,
+                    modifier = Modifier.fillMaxSize().posterParallax(pagerState, page).then(
                         if (fadeToBackdrop) {
                             Modifier
-                                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                    if (immersive) {
+                                        alpha = pinnedArtworkOpacity(scrollOffset(), size.height)
+                                    } else alpha = 1f
+                                }
                                 .drawWithContent {
                                     drawContent()
                                     drawRect(
                                         brush = Brush.verticalGradient(
-                                            *HeroSpotlightFadeStops
+                                            *(if (tablet) TabletFadeStops else if (immersive) AmbientFadeStops else HeroSpotlightFadeStops)
                                                 .map { (position, alpha) ->
                                                     position to Color.White.copy(alpha = 1f - alpha)
                                                 }
@@ -184,26 +315,20 @@ fun HeroSpotlight(
                         } else {
                             Modifier
                         },
-                    )
-                    .clickable { onCardClick(video) },
-            ) {
-                VodPoster(
-                    name = video.name,
-                    pic = video.pic,
-                    modifier = Modifier.fillMaxSize(),
+                    ),
                     size = heroSize,
                     year = video.year,
                     sourceKey = video.sourceKey,
-                    tmdbCacheOnly = true,
+                    tmdbCacheOnly = false,
                     altName = video.en,
                     onImage = { image ->
-                        val pic = video.pic
+                        val pic = pageUrl
                         if (!HomeBackdrop.has(pic)) {
                             scope.launch {
                                 val seed = withContext(Dispatchers.Default) { ImagePalette.seedOf(image) }
                                 HomeBackdrop.put(pic, seed)
                                 AppLog.i("echo-home-backdrop seed=${seed ?: -1} pic=${pic.orEmpty().takeLast(24)}")
-                                if (pic == pendingPic) onBackdropSeed(seed)
+                                if (pic == pendingPic) { pendingPic = null; onBackdropSeed(seed) }
                             }
                         }
                     },
@@ -214,7 +339,7 @@ fun HeroSpotlight(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    *HeroSpotlightFadeStops
+                                    *(if (tablet) TabletFadeStops else HeroSpotlightFadeStops)
                                         .map { (position, alpha) ->
                                             position to backdropColor.copy(alpha = alpha)
                                         }
@@ -223,44 +348,91 @@ fun HeroSpotlight(
                             ),
                     )
                 }
-            }
-        }
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .align(if (split) Alignment.BottomStart else Alignment.BottomCenter)
+                .graphicsLayer {
+                    translationY = if (immersive) -scrollOffset().toFloat() else 0f
+                }
+                .fillMaxWidth(if (split) .44f else 1f)
+                .padding(start = if (split) window.homeInset.dp + 8.dp else 0.dp)
+                .padding(bottom = extension + if (count > 1) 34.dp else 12.dp),
+            horizontalAlignment = if (split) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             HeroSpotlightCaption(
-                current,
-                fetchedRatings.takeIf { current === settledVideo }.orEmpty(),
-                fetchedDouban.takeIf { current === settledVideo },
+                video,
+                fetchedRatings.takeIf { video === settledVideo }.orEmpty(),
+                fetchedDouban.takeIf { video === settledVideo },
+                artworkCache[video]?.second.orEmpty(),
             )
-            if (count > 1) {
-                HeroSpotlightDots(
-                    count = count,
-                    selected = pagerState.currentPage % count,
-                )
+            if (immersive || split) {
+                var overview by remember(video) { mutableStateOf("") }
+                LaunchedEffect(video, fetchedRatings, artworkCache[video]) {
+                    if (overview.isEmpty()) overview = withContext(Dispatchers.IO) { cachedOverview(video) }
+                }
+                val white by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
+                val summary = overview.ifBlank { if (split) video.des.orEmpty().trim() else "" }
+                if (summary.isNotBlank()) {
+                    Text(
+                        text = summary,
+                        color = if (split || white) Color.White else Color.Black,
+                        fontSize = if (split) 13.sp else 12.sp,
+                        lineHeight = if (split) 20.sp else 17.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = if (split) 0.dp else 24.dp, vertical = 8.dp),
+                    )
+                } else {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+            }
+        }
+        if (count > 1) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
+                HeroSpotlightDots(count, pagerState.currentPage % count)
             }
         }
     }
 }
 
 @Composable
-private fun HeroSpotlightCaption(video: Movie.Video, fetchedRatings: Map<String, Double>, fetchedDouban: Double?) {
+private fun HeroSpotlightCaption(video: Movie.Video, fetchedRatings: Map<String, Double>, fetchedDouban: Double?, logo: String) {
+    val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
+    val split = com.github.avbox.osc.ui.adaptive().split
+    val captionColor = if (split || whiteText) Color.White else Color.Black
+    var logoFailed by remember(logo) { mutableStateOf(false) }
+    var logoReady by remember(logo) { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box(contentAlignment = if (split) Alignment.CenterStart else Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+        if (!logoReady || logoFailed || logo.isEmpty()) {
     Text(
         text = video.name ?: "",
-        style = MaterialTheme.typography.headlineSmall,
+        style = if (split) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineSmall,
         fontWeight = FontWeight(800),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
+        color = captionColor,
+        textAlign = if (split) TextAlign.Start else TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp),
+            .padding(horizontal = if (split) 0.dp else 24.dp),
     )
+        }
+        if (logo.isNotEmpty() && !logoFailed) coil3.compose.AsyncImage(
+            model = com.github.avbox.osc.util.TmdbImages.logoUrl(logo),
+            contentDescription = video.name,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            onSuccess = { logoReady = true },
+            onError = { logoFailed = true },
+            alignment = if (split) Alignment.CenterStart else Alignment.Center,
+            modifier = Modifier.fillMaxWidth(if (split) .55f else .65f).height(if (split) 86.dp else 76.dp),
+        )
+    }
+    if (com.github.avbox.osc.ui.adaptive().tablet) {
+        val meta = listOfNotNull(video.year.takeIf { it > 0 }?.toString(), video.type?.takeIf { it.isNotBlank() }).joinToString(" · ")
+        if (meta.isNotBlank()) androidx.compose.material3.Text(meta, color = captionColor, maxLines = 1)
+    }
     val tmdb = fetchedRatings["tmdb"]
         ?: LocalTmdbRatingLookup.current?.tmdbCachedRating(video.name, video.year, video.en)
     val douban = video.doubanScore ?: fetchedDouban
@@ -270,13 +442,13 @@ private fun HeroSpotlightCaption(video: Movie.Video, fetchedRatings: Map<String,
     )
     val rating = ratingBadgeText(video.note)
     if (badges.isNotEmpty()) {
-        DetailRatingBadges(badges, MaterialTheme.colorScheme.onSurface)
+        DetailRatingBadges(badges, captionColor, compact = split, startAligned = split)
     } else if (!rating.isNullOrBlank()) {
         Text(
             text = if (rating != video.note?.trim()) stringResource(R.string.detail_rating, rating) else rating,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = captionColor,
             textAlign = TextAlign.Center,
             maxLines = 1,
             modifier = Modifier
@@ -288,6 +460,7 @@ private fun HeroSpotlightCaption(video: Movie.Video, fetchedRatings: Map<String,
 
 @Composable
 private fun HeroSpotlightDots(count: Int, selected: Int) {
+    val split = com.github.avbox.osc.ui.adaptive().split
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -304,7 +477,7 @@ private fun HeroSpotlightDots(count: Int, selected: Int) {
                     .clip(RoundedCornerShape(50))
                     .background(
                         if (active) {
-                            MaterialTheme.colorScheme.onSurface
+                            if (split) Color(0xFF65C6F4) else MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
                         },

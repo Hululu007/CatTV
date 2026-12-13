@@ -173,4 +173,26 @@
     <string name="mpv_decode_software">软件解码</string>
     <string name="mpv_cache">MPV 缓存上限</string>
     <string name="mpv_settings_next_play">MPV 专属设置在下次启动播放时生效</string>
+    <string name="settings_smart_skip">智能跳過片頭片尾</string>
+    <string name="settings_smart_skip_intro">識別片頭</string>
+    <string name="settings_smart_skip_outro">識別片尾</string>
+    <string name="settings_smart_skip_auto_intro">自動跳過片頭</string>
+    <string name="settings_smart_skip_auto_outro">自動跳過片尾</string>
+    <string name="settings_smart_skip_prompts">顯示跳過提示</string>
+    <string name="poster_portrait">直向海報</string>
+    <string name="poster_backdrop">橫向背景</string>
+    <string name="poster_language_all">全部語言</string>
+    <string name="poster_textless">無文字</string>
+    <string name="poster_chinese">中文</string>
+    <string name="poster_original">原始語言</string>
+    <string name="poster_series">整部劇集</string>
+    <string name="poster_season">第 %1$d 季</string>
+    <string name="poster_no_matching">暫無符合條件的海報</string>
+    <string name="home_art_titles">影片藝術字標題</string>
+    <string name="home_dual_atmosphere">雙層氛圍背景</string>
+    <string name="control_size_search">搜尋按鈕大小</string>
+    <string name="control_size_search_icon">搜尋圖示大小</string>
+    <string name="hero_font_color">海報文字顏色</string>
+    <string name="hero_font_white">白色</string>
+    <string name="hero_font_black">黑色</string>
 </resources>

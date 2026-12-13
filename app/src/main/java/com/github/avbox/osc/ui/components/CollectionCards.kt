@@ -19,7 +19,7 @@ import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.github.avbox.osc.R
 
-internal data class CardCollectionEntry(val key: String, val title: String, val pictures: List<String>, val loadedCount: Int)
+internal data class CardCollectionEntry(val key: String, val title: String, val pictures: List<String>, val loadedCount: Int, val logo: String? = null)
 
 @Composable
 internal fun CollectionCards(layout: Int, entries: List<CardCollectionEntry>, onClick: (CardCollectionEntry) -> Unit) {
@@ -45,10 +45,14 @@ internal fun CollectionCards(layout: Int, entries: List<CardCollectionEntry>, on
                     } else {
                         Box(Modifier.fillMaxWidth().aspectRatio(if(layout == 15) 2f / 3 else 16f / 9)) {
                             CollectionPicture(entry.pictures.firstOrNull(), Modifier.fillMaxSize())
+                            if (layout == 16 && entry.logo != null && com.github.avbox.osc.ui.adaptive().tablet) {
+                                AsyncImage(entry.logo, entry.title, modifier = Modifier.align(Alignment.TopCenter)
+                                    .fillMaxWidth(.68f).fillMaxHeight(.42f).padding(top = 6.dp), contentScale = ContentScale.Fit)
+                            }
                             if(options.title && layout != 18) Text(entry.title,
-                                Modifier.align(if (layout == 16) Alignment.Center else Alignment.BottomCenter)
+                                Modifier.align(if (layout == 16 && entry.logo == null) Alignment.Center else Alignment.BottomCenter)
                                     .then(if (layout == 16) Modifier.clip(RoundedCornerShape(18.dp)) else Modifier.fillMaxWidth())
-                                    .background(if (layout == 16) androidx.compose.ui.graphics.Color.White.copy(alpha = .24f) else MaterialTheme.colorScheme.surface.copy(alpha = .72f))
+                                    .background(if (layout == 16) androidx.compose.ui.graphics.Color.Black.copy(alpha = .48f) else MaterialTheme.colorScheme.surface.copy(alpha = .72f))
                                     .padding(horizontal = 20.dp, vertical = 12.dp),
                                 color = if (layout == 16) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.titleLarge,
@@ -64,7 +68,7 @@ internal fun CollectionCards(layout: Int, entries: List<CardCollectionEntry>, on
 }
 
 @Composable
-private fun CollectionPicture(url: String?, modifier: Modifier) {
+internal fun CollectionPicture(url: String?, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         if (LocalCardPreviewMode.current) LocalCardPreviewArtwork(url)
         else if(!url.isNullOrBlank()) AsyncImage(url, null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

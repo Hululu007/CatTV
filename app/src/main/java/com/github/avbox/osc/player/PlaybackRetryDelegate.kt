@@ -407,6 +407,10 @@ class PlaybackRetryDelegate(private val host: Host) {
                 } else true
                 host.updateAttemptState { it.copy(hasAutoSwitchedPlayer = true, allowSwitchPlayer = false) }
                 if (!switchSkipped) {
+                    val progressKey = host.progressKey()
+                    val savedProgress = if (progressKey.isNullOrEmpty()) 0L else host.getSavedProgress(progressKey)
+                    val position = maxOf(savedProgress, view?.currentPosition() ?: 0L)
+                    host.inheritProgressFrom(progressKey, position)
                     host.updateAttemptState { it.copy(autoSwitchedPlayerType = playerType) }
                     host.stopParse()
                     host.initParseLoadFound()

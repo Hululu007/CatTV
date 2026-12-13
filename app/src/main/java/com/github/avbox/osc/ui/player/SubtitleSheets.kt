@@ -49,6 +49,8 @@ import com.github.avbox.osc.sourcedata.SubtitleViewModel
 @Composable
 fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    var horizontal by remember { mutableStateOf(SubtitleHelper.horizontalPosition) }
+    var vertical by remember { mutableStateOf(SubtitleHelper.verticalPosition) }
     val exo = sheet.exoInternal
     var sizeText by remember {
         mutableStateOf(if (exo) SubtitleHelper.exoSubtitleScale.toString() + "%"
@@ -88,6 +90,18 @@ fun SubtitleSheet(sheet: SubtitleSheetState, onDismiss: () -> Unit) {
                             dismissThen { sheet.onSelectRemote() }
                         }, modifier = Modifier.weight(1f))
                     }
+                    Text("字幕位置", color = MaterialTheme.colorScheme.onSurface)
+                    Row(Modifier.fillMaxWidth()) {
+                        SheetButton("左移", { horizontal = (horizontal - 1f).coerceAtLeast(-40f); SubtitleHelper.horizontalPosition = horizontal; sheet.onTextSizeChange() }, Modifier.weight(1f))
+                        SheetButton("右移", { horizontal = (horizontal + 1f).coerceAtMost(40f); SubtitleHelper.horizontalPosition = horizontal; sheet.onTextSizeChange() }, Modifier.weight(1f))
+                        SheetButton("上移", { vertical = (vertical - 1f).coerceAtLeast(-40f); SubtitleHelper.verticalPosition = vertical; sheet.onTextSizeChange() }, Modifier.weight(1f))
+                        SheetButton("下移", { vertical = (vertical + 1f).coerceAtMost(40f); SubtitleHelper.verticalPosition = vertical; sheet.onTextSizeChange() }, Modifier.weight(1f))
+                    }
+                    SheetTextAction("位置重置（横向 "+horizontal.toInt()+"%，纵向 "+vertical.toInt()+"%）", onClick = {
+                        horizontal = 0f; vertical = 0f
+                        SubtitleHelper.horizontalPosition = 0f; SubtitleHelper.verticalPosition = 0f
+                        sheet.onTextSizeChange()
+                    })
                     Spacer(Modifier.height(8.dp))
                     Row(
                         Modifier

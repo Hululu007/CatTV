@@ -136,6 +136,7 @@ class PlayContainer(
     }
 
     internal fun uiState(): PlayerUiState = playerController.getUiState()
+    internal fun updateSkipMarkers(markers: List<Pair<Float, Float>>) { playerController.getUiState().updateSkipMarkers(markers) }
 
     internal fun setPictureInPictureMode(enabled: Boolean) {
         val controller = playerController as? VideoPlayerController ?: return

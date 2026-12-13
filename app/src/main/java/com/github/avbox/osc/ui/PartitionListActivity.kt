@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -279,6 +282,9 @@ private fun PartitionListScreen(mode: String, videosJson: String?, onBack: () ->
             else -> ProvideTmdbPosterLookup(vm) {
                 VideoGrid(
                     videos = ui.videos,
+                    topic = title,
+                    topicLogo = vm.sort?.topicLogo,
+                    topicCover = vm.sort?.topicCover,
                     onCardClick = { video -> context.dispatchVodCardClick(video, onAction = { vm.runAction(it) }) },
                     onCardLongClick = { video -> vodMenu.show(video) },
                     onLoadMore = { vm.loadMore() },
@@ -331,6 +337,9 @@ private fun BarActionBox(
 
 @Composable
 private fun VideoGrid(
+    topic: String = "",
+    topicLogo: String? = null,
+    topicCover: String? = null,
     videos: List<Movie.Video>,
     onCardClick: (Movie.Video) -> Unit,
     onCardLongClick: (Movie.Video) -> Unit,
@@ -340,8 +349,31 @@ private fun VideoGrid(
     resetKey: Any? = null,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-    val gridColumns = WindowSize.gridColumns(
-        availableWidthDp = (maxWidth - 32.dp).value.toInt(),
+    val layout = adaptive()
+    val showTopic = layout.tablet && topic.isNotBlank() && videos.isNotEmpty()
+    val left = if (showTopic && layout.split) minOf(maxWidth * .24f, 320.dp) else 0.dp
+    @Composable fun cover(modifier: Modifier) {
+        androidx.compose.material3.Surface(modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)) {
+            androidx.compose.foundation.layout.Box {
+                com.github.avbox.osc.ui.components.CollectionPicture(topicCover ?: videos.firstOrNull()?.pic, Modifier.fillMaxSize())
+                if (topicLogo != null) coil3.compose.AsyncImage(
+                    model = topicLogo, contentDescription = topic,
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Center).fillMaxSize(.7f),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+                androidx.compose.material3.Surface(
+                    Modifier.align(androidx.compose.ui.Alignment.BottomStart),
+                    color = androidx.compose.ui.graphics.Color.Black.copy(alpha = .62f)
+                ) {
+                    androidx.compose.material3.Text(topic, Modifier.padding(16.dp), color = androidx.compose.ui.graphics.Color.White,
+                        style = androidx.compose.material3.MaterialTheme.typography.titleLarge, maxLines = 3)
+                }
+            }
+        }
+    }
+    if (left > 0.dp) cover(Modifier.width(left).fillMaxHeight().padding(start = 16.dp, top = topPadding + 28.dp, bottom = 16.dp))
+    val gridColumns = com.github.avbox.osc.ui.posterColumns(
+        availableWidthDp = (maxWidth - left - 32.dp).value.toInt(),
         minColumns = 3,
     )
     val gridState = rememberLazyGridState()
@@ -354,8 +386,11 @@ private fun VideoGrid(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding + 28.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.padding(start = left).fillMaxSize(),
     ) {
+        if (showTopic && left == 0.dp) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            cover(Modifier.height(minOf(maxWidth * .34f, 300.dp)))
+        }
         itemsIndexed(videos, key = { i, video -> "${i}_${video.id}_${video.name}" }) { _, video ->
             VodCard(
                 video = video,
@@ -371,7 +406,7 @@ private fun VideoGrid(
         }
     }
     if (enableLoadMore) {
-        LaunchedEffect(gridState, videos.size) {
+        LaunchedEffect(gridState, videos.size, gridColumns) {
             snapshotFlow { gridState.layoutInfo }
                 .first { info ->
                     val last = info.visibleItemsInfo.lastOrNull()?.index ?: return@first false

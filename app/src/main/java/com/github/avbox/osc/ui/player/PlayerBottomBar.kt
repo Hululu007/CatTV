@@ -357,9 +357,10 @@ private fun TransportButton(
 ) {
     val cinema = androidx.compose.ui.platform.LocalContext.current is com.github.avbox.osc.ui.DetailActivity &&
         androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val controlScale = if (cinema) playerControlScale() else 1f
     val playPause = testTag == TRANSPORT_PLAY_PAUSE_TAG
     Box(
-        Modifier.size(box).then(if (cinema && playPause) Modifier.background(Color.White.copy(alpha = .12f), androidx.compose.foundation.shape.CircleShape) else Modifier)
+        Modifier.size(box * controlScale).then(if (cinema && playPause) Modifier.background(Color.White.copy(alpha = .12f), androidx.compose.foundation.shape.CircleShape) else Modifier)
             .then(if (cinema) Modifier.playerPressEffect(onTap = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -367,7 +368,7 @@ private fun TransportButton(
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             modifier = Modifier
-                .size(if (cinema && playPause) iconSize * .65f else iconSize)
+                .size((if (cinema && playPause) iconSize * .65f else iconSize) * controlScale)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
                 .then(if (!cinema) Modifier.playerPressEffect(onTap = onClick) else Modifier),
             colorFilter = if (cinema) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null,
@@ -557,6 +558,14 @@ private fun PlayerSeekRow(
                 color = Color.White.copy(alpha = 0.95f),
                 topLeft = Offset(0f, centerY - trackHeight / 2),
                 size = androidx.compose.ui.geometry.Size(size.width * (progress / SEEK_MAX), trackHeight),
+                cornerRadius = corner,
+            )
+        }
+        for ((start, end) in state.skipMarkers) {
+            drawRoundRect(
+                color = Color.White.copy(alpha = .45f),
+                topLeft = Offset(size.width * start, centerY - trackHeight),
+                size = androidx.compose.ui.geometry.Size(size.width * (end - start), trackHeight * 2),
                 cornerRadius = corner,
             )
         }

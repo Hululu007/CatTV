@@ -19,7 +19,51 @@ internal object MdbListRatings {
         .callTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    suspend fun ratings(id: Int, mediaType: String?, apiKey: String): Map<String, Double>? {
+    private val refreshLock = kotlinx.coroutines.sync.Mutex()
+    private val memory = object : LinkedHashMap<String, Pair<Long, Map<String, Double>>>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Map<String, Double>>>?): Boolean = size > 256
+    }
+    private const val TTL_MS = 24L * 60 * 60 * 1000
+
+    suspend fun ratings(id: Int, mediaType: String?, apiKey: String): Map<String, Double>? = withContext(Dispatchers.IO) {
+        if (id <= 0 || apiKey.isBlank() || mediaType !in listOf("movie", TmdbApi.MEDIA_TV)) return@withContext null
+        val key = "cache_mdbratings_v1_${mediaType}_$id"
+        refreshLock.lock()
+        try {
+            var cached = memory[key]
+            if (cached == null) {
+                val saved = com.github.avbox.osc.util.KV.get(key, "")
+                if (saved.isNotEmpty()) try {
+                    val obj = JSONObject(saved)
+                    val values = obj.getJSONObject("values")
+                    val ratings = buildMap<String, Double> {
+                        for (name in values.keys()) {
+                            val value = values.optDouble(name)
+                            if (value.isFinite() && value > 0) put(name, value)
+                        }
+                    }
+                    if (ratings.isNotEmpty()) cached = obj.getLong("at") to ratings
+                } catch (error: org.json.JSONException) {
+                    AppLog.e("MDBList cache could not be parsed")
+                }
+            }
+            val now = System.currentTimeMillis()
+            if (cached != null && now >= cached.first && now - cached.first < TTL_MS) {
+                memory[key] = cached
+                return@withContext cached.second
+            }
+            val fresh = fetchRatings(id, mediaType, apiKey)
+            if (!fresh.isNullOrEmpty()) {
+                memory[key] = now to fresh
+                com.github.avbox.osc.util.KV.put(key, JSONObject().put("at", now).put("values", JSONObject(fresh)).toString())
+                fresh
+            } else cached?.second
+        } finally {
+            refreshLock.unlock()
+        }
+    }
+
+    private suspend fun fetchRatings(id: Int, mediaType: String?, apiKey: String): Map<String, Double>? {
         if (id <= 0 || apiKey.isBlank()) return null
         val type = when (mediaType) {
             "movie" -> "movie"

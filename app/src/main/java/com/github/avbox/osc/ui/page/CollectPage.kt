@@ -109,7 +109,7 @@ internal fun CollectTab(
                 )
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val gridColumns = WindowSize.gridColumns(
+                    val gridColumns = com.github.avbox.osc.ui.posterColumns(
                         availableWidthDp = (maxWidth - 32.dp - navStart).value.toInt(),
                         minColumns = columns,
                     )

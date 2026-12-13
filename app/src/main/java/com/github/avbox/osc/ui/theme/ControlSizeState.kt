@@ -8,7 +8,7 @@ import com.github.avbox.osc.util.KV
 internal fun normalizeControlSize(value: Int): Int = ((value.coerceIn(60, 120) + 2) / 5 * 5).coerceIn(60, 120)
 
 internal object ControlSizeState {
-    private val keys = listOf("control_size_top", "control_size_clover", "control_size_nav_height", "control_size_nav_icon")
+    private val keys = listOf("control_size_top", "control_size_clover", "control_size_nav_height", "control_size_nav_icon", "control_size_search", "control_size_search_icon")
     private var current by mutableStateOf(keys.map { if (com.github.avbox.osc.util.AppContextHolder.context() == null) 100 else normalize(KV.get(it, 100)) })
     val values: List<Int> get() = current
     fun scale(index: Int): Float = current[index] / 100f

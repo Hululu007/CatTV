@@ -30,9 +30,15 @@ import com.github.avbox.osc.util.DanmuSettingsState
 internal fun cinemaPlayerLayout(state: PlayerUiState): Boolean = !state.previewMode && LocalContext.current is DetailActivity
 
 @Composable
+internal fun playerControlScale(): Float {
+    val layout = com.github.avbox.osc.ui.adaptive()
+    return if (layout.tablet) minOf(layout.width / 1000f, layout.height / 660f).coerceIn(1f, 1.18f) else 1f
+}
+
+@Composable
 internal fun CinemaButton(icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.size(48.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), description, Modifier.size(21.dp), tint = Color.White)
+    Box(modifier.size(48.dp * playerControlScale()).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), description, Modifier.size(21.dp * playerControlScale()), tint = Color.White)
     }
 }
 
@@ -42,9 +48,9 @@ internal fun CinemaTopActions(actions: PlayerActions, onPip: (() -> Unit)?, danm
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         CinemaButton(R.drawable.cinema_cast, stringResource(R.string.common_cast), actions::onCastClicked)
         CinemaButton(R.drawable.cinema_pip, stringResource(R.string.player_picture_in_picture), { onPip?.invoke() })
-        Box(Modifier.size(48.dp).semantics { contentDescription = danmuDescription }.clickable(onClick = actions::onDanmuSettingClicked), contentAlignment = Alignment.Center) {
-            Text("弹", color = Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                modifier = Modifier.size(23.dp).border(1.8.dp, Color.White, CircleShape).wrapContentSize(Alignment.Center))
+        Box(Modifier.size(48.dp * playerControlScale()).semantics { contentDescription = danmuDescription }.clickable(onClick = actions::onDanmuSettingClicked), contentAlignment = Alignment.Center) {
+            Text("弹", color = Color.White, fontSize = 14.sp * playerControlScale(), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                modifier = Modifier.size(23.dp * playerControlScale()).border(1.8.dp, Color.White, CircleShape).wrapContentSize(Alignment.Center))
         }
         CinemaButton(R.drawable.cinema_subtitle, stringResource(R.string.player_menu_subtitle), actions::onSubtitleClicked)
         CinemaButton(R.drawable.cinema_music, stringResource(R.string.player_menu_audio_track), actions::onAudioTrackClicked)
@@ -56,8 +62,8 @@ internal fun CinemaTopActions(actions: PlayerActions, onPip: (() -> Unit)?, danm
 internal fun CinemaBottomActions(state: PlayerUiState, actions: PlayerActions) {
     val host = LocalContext.current as? DetailActivity
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(48.dp).clickable(onClick = actions::onSpeedClicked), contentAlignment = Alignment.Center) {
-            Text(String.format(java.util.Locale.ROOT, "%.1fx", state.speedOld), color = Color.White, fontSize = 16.sp)
+        Box(Modifier.size(48.dp * playerControlScale()).clickable(onClick = actions::onSpeedClicked), contentAlignment = Alignment.Center) {
+            Text(String.format(java.util.Locale.ROOT, "%.1fx", state.speedOld), color = Color.White, fontSize = 16.sp * playerControlScale())
         }
         CinemaButton(R.drawable.cinema_timer, stringResource(R.string.detail_stop_timer), { host?.showPlaybackStopTimer() })
         CinemaButton(R.drawable.cinema_list, stringResource(R.string.detail_episodes), actions::onEpisodeClicked)

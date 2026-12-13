@@ -17,13 +17,37 @@ internal fun resolveHomeLayoutVertical(stored: String?, smallestWidthDp: Int): B
 }
 
 object HomeSettings {
+    private val historyValue = MutableStateFlow(KV.get("home_history_visible", true))
+    val historyVisible: StateFlow<Boolean> = historyValue
+    fun setHistoryVisible(enabled: Boolean) {
+        if (KV.put("home_history_visible", enabled)) historyValue.value = enabled
+    }
+
+    private val whiteTextValue = MutableStateFlow(KV.get("hero_white_text", true))
+    val whiteText: StateFlow<Boolean> = whiteTextValue
+    fun setWhiteText(enabled: Boolean) {
+        if (KV.put("hero_white_text", enabled)) whiteTextValue.value = enabled
+    }
+
+    private val atmosphereValue = MutableStateFlow(KV.get("home_dual_atmosphere", false))
+    val dualAtmosphere: StateFlow<Boolean> = atmosphereValue
+    fun setDualAtmosphere(enabled: Boolean) {
+        if (KV.put("home_dual_atmosphere", enabled)) atmosphereValue.value = enabled
+    }
+
+    private val logoValue = MutableStateFlow(KV.get("home_art_titles", true))
+    val artTitles: StateFlow<Boolean> = logoValue
+    fun setArtTitles(enabled: Boolean) {
+        if (KV.put("home_art_titles", enabled)) logoValue.value = enabled
+    }
+
 
     enum class HomeLayout { Horizontal, Vertical }
 
     private const val KEY_LAYOUT = "home_layout"
 
     private val defaultLayout: HomeLayout =
-        if (resolveHomeLayoutVertical(null, smallestWidthDp())) HomeLayout.Vertical else HomeLayout.Horizontal
+        HomeLayout.Horizontal
 
     var layout: HomeLayout
         get() = when (KV.get(KEY_LAYOUT, "")) {

@@ -95,10 +95,10 @@ class DanmakuApi {
         }
 
         @JvmStatic
-        suspend fun searchList(name: String?, episode: String?): List<DanmuSearchResult> {
+        suspend fun searchList(name: String?, episode: String?, builtin: Boolean = false): List<DanmuSearchResult> {
             val seq = nextSearch()
             return withContext(Dispatchers.IO) {
-                val apiUrl = getApiUrl()
+                val apiUrl = if (builtin) BUILTIN_API else getApiUrl()
                 if (TextUtils.isEmpty(apiUrl)) throw DanmakuException(str(R.string.danmu_search_api_empty))
                 try {
                     if (!hasPlaceholder(apiUrl) && !isDanmakuSearchApi(apiUrl)) {
@@ -150,7 +150,7 @@ class DanmakuApi {
                 return null
             }
             return try {
-                parseUrl(body).ifEmpty { null }
+                com.github.avbox.osc.bean.DanmuSearchResponse.resolve(body, call.request().url.toString()).ifEmpty { null }
             } catch (th: Throwable) {
                 ensureCurrent(seq)
                 AppLog.e("echo-danmaku search parse error: " + th.message)
@@ -295,11 +295,20 @@ class DanmakuApi {
         }
 
         private suspend fun requestText(call: Call, seq: Int, checkStatus: Boolean = false): String {
-            val response = awaitResponse(call, seq)
-            response.use {
+            var attempt = 0
+            while (true) {
+                val request = if (attempt == 0) call else call.clone()
+                awaitResponse(request, seq).use {
+                    ensureCurrent(seq)
+                    if (it.code !in 502..504) {
+                        if (checkStatus && !it.isSuccessful) throw IOException("HTTP " + it.code)
+                        return it.body.string()
+                    }
+                    if (attempt >= 2 || call.request().method != "GET")
+                        throw IOException("弹幕服务暂时不可用（HTTP ${it.code}）")
+                }
+                kotlinx.coroutines.delay(500L * ++attempt)
                 ensureCurrent(seq)
-                if (checkStatus && !it.isSuccessful) throw IOException("HTTP " + it.code)
-                return it.body.string()
             }
         }
 
@@ -343,6 +352,8 @@ class DanmakuApi {
         private fun encodePlaceholder(text: String): String {
             return encode(text).replace("+", "%20")
         }
+
+        fun hasAlternative() = getApiUrl().trimEnd('/') != BUILTIN_API
 
         private fun getApiUrl(): String {
             if (isUseDefault()) return BUILTIN_API
@@ -555,81 +566,22 @@ class DanmakuApi {
         }
 
         private fun extractNumber(text: String?): Int {
-            if (text.isNullOrEmpty()) return -1
-            val builder = StringBuilder()
-            for (i in 0 until text.length) {
-                val ch = text[i]
-                if (ch.isDigit()) builder.append(ch)
-            }
-            if (builder.length == 0) return -1
-            try {
-                return builder.toString().toInt()
-            } catch (th: Throwable) {
-                return -1
-            }
+            return com.github.avbox.osc.bean.DanmuEpisodeNumber.parse(text)
         }
 
         private fun commentJsonToXml(body: String): String {
-            val obj = JSONObject(body)
-            var comments = obj.optJSONArray("comments")
-            if (comments == null) comments = obj.optJSONArray("data")
-            if (comments == null || comments.length() <= 0) return ""
+            val comments = com.github.avbox.osc.bean.DanmuJsonReader.read(body, dandanFormat = true)
+            if (comments.isEmpty()) return ""
             val builder = StringBuilder()
             builder.append("<i>")
-            for (i in 0 until comments.length()) {
-                val item = comments.optJSONObject(i) ?: continue
-                val param = item.optString("p", "")
-                var text = item.optString("m", "")
-                if (TextUtils.isEmpty(text)) text = item.optString("text", "")
-                if (TextUtils.isEmpty(param) || TextUtils.isEmpty(text)) continue
-                builder.append("<d p=\"").append(escapeXml(normalizeDanmakuParam(param))).append("\">")
-                        .append(escapeXml(text)).append("</d>")
+            for (item in comments) {
+                builder.append("<d p=\"").append(escapeXml(item.getParam())).append("\">")
+                        .append(escapeXml(item.getText())).append("</d>")
             }
             builder.append("</i>")
             val xml = builder.toString()
             AppLog.i("echo-danmaku builtin xml length: " + xml.length)
             return xml
-        }
-
-        private fun normalizeDanmakuParam(param: String): String {
-            val values = RegexUtils.getPattern(",").split(param)
-            if (values.size < 4) return param
-            val time = values[0]
-            val type = values[1]
-            var size = values[2]
-            var color = values[3]
-            if (isColorValue(size)) {
-                color = size
-                size = "25"
-            } else if (!isColorValue(color)) {
-                color = "16777215"
-            }
-            return time + "," + type + "," + size + "," + normalizeColor(color)
-        }
-
-        private fun isColorValue(value: String?): Boolean {
-            try {
-                if (value.isNullOrEmpty()) return false
-                val text = value.trim { it <= ' ' }
-                if (text.startsWith("#")) return true
-                if (text.startsWith("0x") || text.startsWith("0X")) return true
-                val color = text.toLong()
-                return color >= 0 && color <= 0x00ffffffL
-            } catch (th: Throwable) {
-                return false
-            }
-        }
-
-        private fun normalizeColor(color: String?): String {
-            if (color.isNullOrEmpty()) return "16777215"
-            val text = color.trim { it <= ' ' }
-            try {
-                if (text.startsWith("#")) return text.substring(1).toLong(16).toString()
-                if (text.startsWith("0x") || text.startsWith("0X")) return text.substring(2).toLong(16).toString()
-            } catch (ignored: Throwable) {
-                AppLog.d("DanmakuApi", "color '" + text + "' parse failed, keep raw")
-            }
-            return text
         }
 
         private fun firstString(obj: JSONObject, vararg keys: String): String {
@@ -731,21 +683,7 @@ class DanmakuApi {
         }
 
         private fun parseUrl(body: String?): String {
-            if (body.isNullOrEmpty()) return ""
-            val text = body.trim { it <= ' ' }
-            if (text.startsWith("[")) {
-                val array = JSONArray(text)
-                for (i in 0 until array.length()) {
-                    val obj = array.optJSONObject(i) ?: continue
-                    val url = obj.optString("url", "").trim { it <= ' ' }
-                    if (!TextUtils.isEmpty(url)) return url
-                }
-            } else if (text.startsWith("{")) {
-                return JSONObject(text).optString("url", "").trim { it <= ' ' }
-            } else if (text.startsWith("http") || text.startsWith("file")) {
-                return text
-            }
-            return ""
+            return com.github.avbox.osc.bean.DanmuSearchResponse.resolve(body)
         }
     }
 }

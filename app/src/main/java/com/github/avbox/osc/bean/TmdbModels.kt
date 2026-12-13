@@ -20,6 +20,8 @@ data class TmdbCastMember(
 )
 
 data class TmdbDetail(
+    val ageHint: Int? = null,
+    val certifications: Map<String, String>? = emptyMap(),
     val overview: String,
     val rating: Double,
     val genres: List<String>,

@@ -304,6 +304,7 @@ internal fun DetailHero(
                     color = captionColor,
                 )
                 DetailHeroInfoBlock(
+            certifications = detail,
                     ratings = ratings,
                     metaTail = metaTail,
                     descriptionText = descriptionText,
@@ -405,6 +406,7 @@ internal fun DetailHero(
             }
         }
         DetailHeroInfoBlock(
+            certifications = detail,
             ratings = ratings,
             metaTail = metaTail,
             descriptionText = descriptionText,
@@ -452,6 +454,7 @@ private fun DetailHeroTopActions(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DetailHeroInfoBlock(
+    certifications: com.github.avbox.osc.bean.TmdbDetail?,
     ratings: Map<String, Double>,
     metaTail: String,
     descriptionText: String?,
@@ -482,13 +485,12 @@ private fun DetailHeroInfoBlock(
                 color = captionColor,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 5.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         DetailRatingBadges(ratings, captionColor, alwaysShowDouban = false, compact = true)
+        AgeCertificationBadge(certifications, captionColor)
         if (!descriptionText.isNullOrEmpty()) {
             DetailHeroDescription(
                 text = descriptionText,

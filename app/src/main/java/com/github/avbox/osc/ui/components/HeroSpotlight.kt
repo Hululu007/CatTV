@@ -131,7 +131,7 @@ fun HeroSpotlight(
     modifier: Modifier = Modifier,
     fadeToBackdrop: Boolean = false,
     scrollOffset: () -> Int = { 0 },
-    loadRatings: suspend (Movie.Video, (Map<String, Double>) -> Unit) -> Unit = { _, _ -> },
+    loadRatings: suspend (Movie.Video, (Map<String, Double>, com.github.avbox.osc.bean.TmdbDetail) -> Unit) -> Unit = { _, _ -> },
     cachedOverview: (Movie.Video) -> String = { "" },
     loadArtwork: suspend (Movie.Video) -> String = { "" },
     loadLogo: suspend (Movie.Video) -> String = { "" },
@@ -164,7 +164,13 @@ fun HeroSpotlight(
     val settledPage = pagerState.settledPage
     val settledVideo = videos[settledPage % count]
     var fetchedRatings by remember(settledVideo) { mutableStateOf(emptyMap<String, Double>()) }
-    LaunchedEffect(settledVideo) { loadRatings(settledVideo) { fetchedRatings = it } }
+    var fetchedCerts by remember(settledVideo) { mutableStateOf<com.github.avbox.osc.bean.TmdbDetail?>(null) }
+    LaunchedEffect(settledVideo) {
+        loadRatings(settledVideo) { ratings, certs ->
+            fetchedRatings = ratings
+            fetchedCerts = certs
+        }
+    }
     var fetchedDouban by remember(settledVideo) { mutableStateOf<Double?>(null) }
     LaunchedEffect(settledVideo) {
         if (settledVideo.doubanScore == null) {
@@ -207,9 +213,12 @@ fun HeroSpotlight(
             if ((tablet || artTitles) && !artworkCache.containsKey(next)) {
                 val artwork = loadArtwork(next)
                 val logo = if (artTitles && artwork.isNotEmpty()) loadLogo(next) else ""
-                artworkCache[next] = artwork to logo
-                artwork.takeIf { it.isNotEmpty() }?.let {
-                    requests += loader.enqueue(coil3.request.ImageRequest.Builder(imageContext).data(tmdbUrlOf(it, heroSize)).size(imageWidth, imageHeight).build())
+                val ready = if (artwork.isEmpty()) true else loader.execute(
+                    coil3.request.ImageRequest.Builder(imageContext).data(tmdbUrlOf(artwork, heroSize))
+                        .size(imageWidth, imageHeight).build()) is coil3.request.SuccessResult
+                if (ready) {
+                    snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+                    artworkCache[next] = artwork to logo
                 }
             }
             if (artTitles) artworkCache[next]?.second?.takeIf { it.isNotEmpty() }?.let {
@@ -229,7 +238,16 @@ fun HeroSpotlight(
     }
     val pinnedPaths = remember(videos, tablet, artTitles) { mutableMapOf<Movie.Video, String>() }
     fun stablePath(video: Movie.Video, candidate: String?): String? {
-        if (tablet || video.pic.isNullOrBlank()) return candidate
+        if (tablet) {
+            val pinned = pinnedPaths[video]
+            if (pinned != null) return pinned.takeIf { it.isNotEmpty() }
+            if (!candidate.isNullOrBlank() && artworkCache[video]?.first == candidate) {
+                pinnedPaths[video] = candidate
+                return candidate
+            }
+            return null
+        }
+        if (video.pic.isNullOrBlank()) return candidate
         return pinnedPaths.getOrPut(video) { candidate.orEmpty() }.takeIf { it.isNotEmpty() }
     }
     val settledPath = stablePath(settledVideo, heroArtwork.takeIf { it.isNotEmpty() } ?: settledTmdbPath?.takeIf { it.isNotEmpty() })
@@ -361,6 +379,7 @@ fun HeroSpotlight(
         ) {
             HeroSpotlightCaption(
                 video,
+                fetchedCerts.takeIf { video === settledVideo },
                 fetchedRatings.takeIf { video === settledVideo }.orEmpty(),
                 fetchedDouban.takeIf { video === settledVideo },
                 artworkCache[video]?.second.orEmpty(),
@@ -398,7 +417,7 @@ fun HeroSpotlight(
 }
 
 @Composable
-private fun HeroSpotlightCaption(video: Movie.Video, fetchedRatings: Map<String, Double>, fetchedDouban: Double?, logo: String) {
+private fun HeroSpotlightCaption(video: Movie.Video, certifications: com.github.avbox.osc.bean.TmdbDetail?, fetchedRatings: Map<String, Double>, fetchedDouban: Double?, logo: String) {
     val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
     val split = com.github.avbox.osc.ui.adaptive().split
     val captionColor = if (split || whiteText) Color.White else Color.Black
@@ -441,9 +460,11 @@ private fun HeroSpotlightCaption(video: Movie.Video, fetchedRatings: Map<String,
         douban?.takeIf { it > 0 && it <= 10 }?.let { "douban" to it },
     )
     val rating = ratingBadgeText(video.note)
-    if (badges.isNotEmpty()) {
-        DetailRatingBadges(badges, captionColor, compact = split, startAligned = split)
-    } else if (!rating.isNullOrBlank()) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = if (split) Alignment.CenterStart else Alignment.Center) {
+        com.github.avbox.osc.ui.AgeCertificationBadge(certifications, captionColor)
+    }
+    DetailRatingBadges(badges, captionColor, compact = split, startAligned = split)
+    if (badges.isEmpty() && !rating.isNullOrBlank()) {
         Text(
             text = if (rating != video.note?.trim()) stringResource(R.string.detail_rating, rating) else rating,
             style = MaterialTheme.typography.titleMedium,

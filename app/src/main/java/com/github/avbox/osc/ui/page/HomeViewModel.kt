@@ -79,7 +79,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         TmdbPoster.resolveLogo(video.name, video.year, video.en)
     }
 
-    suspend fun heroRatings(video: Movie.Video, onRatings: (Map<String, Double>) -> Unit) {
+    suspend fun heroRatings(video: Movie.Video, onRatings: (Map<String, Double>, com.github.avbox.osc.bean.TmdbDetail) -> Unit) {
         val source = ApiConfig.get().getSource(video.sourceKey)
         val isDouban = com.github.avbox.osc.sourcedata.SourceHelper.isDoubanSource(source)
         com.github.avbox.osc.api.DoubanRatings.rememberScore(video.name, video.year,
@@ -88,10 +88,10 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
             ?: TmdbPoster.resolveDetail(video.name, video.year, video.en)
             ?: return
         val tmdb = detail.rating.takeIf { it > 0 && it <= 10 }?.let { mapOf("tmdb" to it) }.orEmpty()
-        onRatings(tmdb)
+        onRatings(tmdb, detail)
         val key = KV.get(KVKeys.MDBLIST_API_KEY, "")
         val external = com.github.avbox.osc.api.MdbListRatings.ratings(detail.tmdbId, detail.mediaType, key)
-        onRatings(external.orEmpty() + tmdb)
+        onRatings(external.orEmpty() + tmdb, detail)
     }
 
     fun rememberCardDouban(video: Movie.Video) {

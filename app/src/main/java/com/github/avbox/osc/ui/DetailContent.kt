@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.github.avbox.osc.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -117,8 +119,17 @@ internal fun DetailContent(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(info.name.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         val date = detail?.releaseDate?.takeIf { it.isNotBlank() } ?: info.year.takeIf { it > 0 }?.toString()
-                        val meta = listOfNotNull(date, info.type?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                        if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.labelMedium)
+                        val type = info.type?.takeIf { it.isNotBlank() }
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            if (date != null) Text(date, Modifier.align(Alignment.CenterVertically),
+                                style = MaterialTheme.typography.labelMedium)
+                            AgeCertificationBadge(detail, foreground, Modifier.align(Alignment.CenterVertically))
+                            if (type != null) Text(type, Modifier.align(Alignment.CenterVertically),
+                                style = MaterialTheme.typography.labelMedium)
+                        }
                         DetailRatingBadges(inlineRatings, MaterialTheme.colorScheme.onSurface, alwaysShowDouban = false)
                         if (description.isNotBlank()) Text(description, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                     }

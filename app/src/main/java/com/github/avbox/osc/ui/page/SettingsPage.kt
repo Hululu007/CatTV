@@ -211,6 +211,13 @@ fun SettingsPage(
             0 -> ResourceControls()
             1 -> LiveControls()
             2 -> SettingsGroup(title = null) {
+                val options = listOf("美国样式", "台湾样式", "不显示")
+                val modes = listOf("US", "TW", "OFF")
+                com.github.avbox.osc.ui.components.SettingsOptionMenuRow("影视分级标识", options,
+                    modes.indexOf(com.github.avbox.osc.ui.AgeBadgeSettings.mode),
+                    { com.github.avbox.osc.ui.AgeBadgeSettings.select(modes[it]) },
+                    valueText = options[modes.indexOf(com.github.avbox.osc.ui.AgeBadgeSettings.mode).coerceAtLeast(0)])
+
                 SettingsRow(title = "TMDB 刮削与图片", onClick = { ConfigManageActivity.start(context, ConfigMode.Tmdb) })
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
@@ -408,7 +415,6 @@ fun SettingsPage(
                 }
             }
             12 -> SettingsGroup(title = null) {
-                SettingsRow("免责声明", onClick = { disclaimer = true })
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsRow(
                         title = stringResource(R.string.settings_about),

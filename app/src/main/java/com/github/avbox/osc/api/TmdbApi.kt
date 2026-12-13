@@ -299,6 +299,13 @@ object TmdbApi {
     fun parseDetail(json: String): TmdbDetail? {
         val root = parseJsonObject(json) ?: return null
         return TmdbDetail(
+            ageHint = com.github.avbox.osc.util.AgeCert.infer(
+                root.get("adult")?.toString() == "true",
+                root.arrayOrNull(GENRES_KEY)?.mapNotNull {
+                    if (it.isJsonObject) it.asJsonObject.get("id")?.toString()?.toIntOrNull() else null
+                }?.toIntArray()
+            ).takeIf { it >= 0 },
+            certifications = com.github.avbox.osc.util.AgeCertification.parse(json),
             originalLanguage = root.stringOrNull("original_language"),
             overview = root.stringOrNull("overview").orEmpty(),
             releaseDate = root.stringOrNull("release_date")?.takeIf { it.isNotBlank() }
@@ -701,7 +708,7 @@ object TmdbApi {
             val url = apiBaseUrl(apiBaseUrl) + "/" + API_PATH + "/" + mediaType + "/" + id
             val response = Http.getRaw(url, authInit(apiKey) {
                 params("language", searchLanguage())
-                params("append_to_response", CREDITS_KEY)
+                params("append_to_response", CREDITS_KEY + ",release_dates,content_ratings")
             })
             val text = String(response.body, Charsets.UTF_8)
             if (response.code !in HTTP_SUCCESS_MIN..HTTP_SUCCESS_MAX) {

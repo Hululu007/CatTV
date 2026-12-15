@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -59,7 +60,15 @@ fun AVBoxTheme(
 
         else -> AppThemeState.resolveScheme(context, config, darkTheme)
     }
-    val colorScheme = if (darkTheme && config.pureBlack) baseScheme.toPureBlack() else baseScheme
+    val useBlack = !darkTheme && com.github.avbox.osc.util.KV.initialized &&
+        !com.github.avbox.osc.util.HomeSettings.dualAtmosphere.collectAsState().value &&
+        !com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState().value
+    val colorScheme = when {
+        useBlack -> baseScheme.copy(onSurface = androidx.compose.ui.graphics.Color.Black,
+            onBackground = androidx.compose.ui.graphics.Color.Black, onSurfaceVariant = androidx.compose.ui.graphics.Color.Black)
+        darkTheme && config.pureBlack -> baseScheme.toPureBlack()
+        else -> baseScheme
+    }
 
     if (manageStatusBarIcons) {
         ApplyAppThemeBars(isDark = darkTheme)

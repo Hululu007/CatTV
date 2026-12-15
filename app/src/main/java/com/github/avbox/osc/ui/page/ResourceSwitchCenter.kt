@@ -1,11 +1,13 @@
 package com.github.avbox.osc.ui.page
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,19 +35,24 @@ internal fun ResourceSwitchCenter(
     val configs = remember(subscriptions, query, group) {
         subscriptions.filter { (group == null || it in group) && (it.name.contains(query, true) || it.url.contains(query, true)) }
     }
-    val list = rememberLazyListState()
-    LaunchedEffect(interfaces, query, current?.key, active) {
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
+    val list = rememberLazyGridState()
+    LaunchedEffect(interfaces, query, current?.key, active, sites.size, configs.size) {
         val index = if (interfaces) configs.indexOfFirst { it == subscriptions.getOrNull(active) }
             else sites.indexOfFirst { it.key == current?.key }
         list.scrollToItem(index.coerceAtLeast(0))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetMaxWidth = 640.dp) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.83f).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(groupTitle ?: "资源切换", style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (cat) FilledTonalButton(onClick = onCat, modifier = Modifier.weight(1f)) { Text("猫源配置") }
-                FilledTonalButton(onClick = onManage, modifier = Modifier.weight(1f)) { Text("配置管理") }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetMaxWidth = 640.dp,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetGesturesEnabled = false, dragHandle = null) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(if(compact) 1f else .84f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if(compact) 4.dp else 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top=8.dp), verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(groupTitle ?: "资源切换", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines=1, overflow=TextOverflow.Ellipsis)
+                if (cat) TextButton(onClick = onCat) { Text("猫源配置") }
+                TextButton(onClick = onManage) { Text("管理") }
+                IconButton(onClick=onDismiss){ Text("×",style=MaterialTheme.typography.headlineSmall) }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -62,16 +69,18 @@ internal fun ResourceSwitchCenter(
             OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
                 placeholder = { Text(if (interfaces) "搜索接口名称或地址" else "搜索站点名称或地址") },
                 shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth())
-            Text((subscriptions.getOrNull(active)?.displayTitle() ?: "当前接口") + " · " +
+            if (!compact) Text((subscriptions.getOrNull(active)?.displayTitle() ?: "当前接口") + " · " +
                 (if (interfaces) "${configs.size} 个接口" else "${sites.size} 个站点"),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth()
+            LazyVerticalGrid(columns = GridCells.Fixed(if(interfaces) 1 else 2),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                state = list, modifier = Modifier.weight(1f).fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow),
-                contentPadding = PaddingValues(vertical = 4.dp)) {
+                contentPadding = PaddingValues(8.dp)) {
                 if (interfaces) itemsIndexed(configs) { _, sub ->
                     ResourceRow(sub.displayTitle(), sub == subscriptions.getOrNull(active)) {
-                        if (sub != subscriptions.getOrNull(active) && !vm.isSubscribeDisabled(sub)) vm.switchSubscribe(sub)
+                        if (sub != subscriptions.getOrNull(active) && !vm.isSubscribeDisabled(sub)) { vm.switchSubscribe(sub); onDismiss() }
                     }
                 } else itemsIndexed(sites) { _, site ->
                     ResourceRow(site.name ?: site.key.orEmpty(), site.key == current?.key) {
@@ -90,13 +99,13 @@ internal fun ResourceSwitchCenter(
 
 @Composable
 private fun ResourceRow(name: String, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
-        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-        .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(14.dp))
+        .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+        .selectable(selected = selected, onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
-        if (selected) Text("✓", color = MaterialTheme.colorScheme.onSecondaryContainer)
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+        if (selected) Text("✓", color = MaterialTheme.colorScheme.onPrimary)
     }
 }

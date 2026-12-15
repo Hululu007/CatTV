@@ -327,3 +327,6 @@
 
 -keep class com.github.avbox.osc.player.engine.DolbyVisionRpu { *; }
 -keep class com.github.avbox.osc.runtime.node.NodeNativeBridge { *; }
+
+# Media3 discovers this optional renderer by name.
+-keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { public <init>(...); }

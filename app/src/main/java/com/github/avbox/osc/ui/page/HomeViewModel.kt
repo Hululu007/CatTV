@@ -57,6 +57,39 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         if (HistoryHelper.isIncognito()) null else percents[com.github.avbox.osc.data.PlaybackProgress.key(video.sourceKey, video.id)]
 
 
+    private val brandLimit=kotlinx.coroutines.sync.Semaphore(2)
+    private val brandHits=android.util.LruCache<String,Movie.Video>(100)
+    internal suspend fun brandMatch(f:Film):Movie.Video? {
+        val cacheKey=sources.value.joinToString { it.key.orEmpty()+it.api.orEmpty()+it.ext.orEmpty() } + "/" + f.type + f.id
+        brandHits.get(cacheKey)?.let{return it}
+        brandLimit.acquire()
+        try {
+            brandHits.get(cacheKey)?.let{return it}
+            return findBrandFilm(f)?.also{brandHits.put(cacheKey,it)}
+        } finally {brandLimit.release()}
+    }
+
+    private suspend fun findBrandFilm(f:Film):Movie.Video? {
+        val candidates=ApiConfig.get().getSourceBeanList().filter(com.github.avbox.osc.sourcedata.SourceHelper::isDoubanSource)
+        for (source in candidates) {
+            val key=source.key ?: continue
+            for(title in listOf(f.title,f.original).filter{it.isNotBlank()}.distinct()){
+                try {
+                    val hit=BrandStore.match(f,recViewModel.lookupSearch(key,title)) ?: continue
+                    val full=recViewModel.lookupDetail(key,hit.id ?: continue) ?: hit
+                    if(full.year>0 && full.year!=f.year)continue
+                    full.sourceKey=key
+                    full.name=full.name?:hit.name
+                    full.pic=full.pic?:hit.pic
+                    full.doubanScore=full.doubanScore?:hit.doubanScore
+                    full.doubanId=full.doubanId?:hit.doubanId
+                    return full
+                }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
+            }
+        }
+        return null
+    }
+
     fun heroOverview(video: Movie.Video): String =
         TmdbPoster.cachedDetail(video.name, video.year, video.en)?.overview.orEmpty().replace('\n', ' ').trim()
 
@@ -164,9 +197,6 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
 
     data class Rec(val state: PartitionState, val videos: List<Movie.Video>)
 
-    companion object {
-        const val HERO_VIDEO_COUNT = 5
-    }
 
     private val _currentSource = MutableStateFlow<SourceBean?>(null)
     val currentSource = _currentSource.asStateFlow()
@@ -446,6 +476,10 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
 
     fun ensureLoaded(sortId: String) {
         _activeSortId.value = sortId
+        ensureHeroLoaded(sortId)
+    }
+
+    fun ensureHeroLoaded(sortId: String) {
         val current = _partitions.value.firstOrNull { it.sort.id == sortId } ?: return
         if (current.state != PartitionState.Idle) return
         _partitions.value = _partitions.value.map {
@@ -640,7 +674,7 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
         val first = _partitions.value.firstOrNull {
             it.state == PartitionState.Ready && it.videos.isNotEmpty()
         } ?: return
-        _rec.value = Rec(PartitionState.Ready, first.videos.take(HERO_VIDEO_COUNT))
+        _rec.value = Rec(PartitionState.Ready, first.videos.take(HomeSettings.heroCounts.last()))
     }
 
     fun loadMorePartition(partition: Partition) {

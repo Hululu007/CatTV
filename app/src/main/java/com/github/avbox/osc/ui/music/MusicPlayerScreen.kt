@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -114,11 +115,19 @@ fun MusicPlayerScreen(
     onCyclePlayMode: () -> Unit,
     onToggleCollect: () -> Unit,
     onCast: () -> Unit,
+    onTimer: (Long?) -> Unit,
 ) {
+    var timerOpen by remember { mutableStateOf(false) }
+    val deadline by com.github.avbox.osc.player.PlaybackStopTimerState.deadline.collectAsState()
+    if (timerOpen) com.github.avbox.osc.ui.PlaybackStopTimerSheet(
+        onDismiss = { timerOpen = false },
+        onApply = { onTimer(it); timerOpen = false }
+    )
     var queueVisible by remember { mutableStateOf(false) }
     var seed by remember { mutableStateOf<Int?>(null) }
     val darkTheme = AppThemeState.isDark(isSystemInDarkTheme())
-    val colorScheme = seed?.let { argb ->
+    val dual by com.github.avbox.osc.util.HomeSettings.dualAtmosphere.collectAsState()
+    val colorScheme = seed?.takeIf { dual }?.let { argb ->
         remember(argb, darkTheme) {
             AppThemeState.customScheme(argb, darkTheme, AppThemeState.config.style)
         }
@@ -128,7 +137,7 @@ fun MusicPlayerScreen(
         val backdrop = rememberLayerBackdrop(onDraw = { drawContent() })
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                PosterBackdrop(state.artwork)
+                if (dual) PosterBackdrop(state.artwork)
             }
 
             Column(
@@ -140,6 +149,7 @@ fun MusicPlayerScreen(
                 CompositionLocalProvider(LocalTopBarGlassBackdrop provides backdrop) {
                     MusicTopBar(
                         sourceName = state.sourceName,
+                        timerActive = deadline > 0, onTimer = { timerOpen = true },
                         onBack = onBack,
                     )
                 }
@@ -151,7 +161,7 @@ fun MusicPlayerScreen(
                         .padding(horizontal = 28.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val side = minOf(maxWidth * 0.84f, maxHeight)
+                    val side = minOf(maxWidth * 0.88f, maxHeight)
                     MusicCover(
                         artwork = state.artwork,
                         side = side,
@@ -173,17 +183,7 @@ fun MusicPlayerScreen(
                     )
                 }
 
-                MusicWaveProgress(
-                    positionMs = state.positionMs,
-                    durationMs = state.durationMs,
-                    waveSeed = state.waveSeed,
-                    playing = state.playing,
-                    onSeek = onSeek,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 12.dp),
-                )
+                MusicSeekBar(state.positionMs, state.durationMs, onSeek)
 
                 MusicControls(
                     playing = state.playing,
@@ -196,7 +196,7 @@ fun MusicPlayerScreen(
                         .padding(top = 16.dp),
                 )
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(12.dp))
 
                 CompositionLocalProvider(LocalTopBarGlassBackdrop provides backdrop) {
                     MusicBottomActions(
@@ -286,7 +286,7 @@ private fun MusicCastOverlay(state: MusicPlayerState) {
 }
 
 @Composable
-private fun MusicTopBar(sourceName: String, onBack: () -> Unit) {
+private fun MusicTopBar(sourceName: String, timerActive: Boolean, onTimer: () -> Unit, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -294,30 +294,15 @@ private fun MusicTopBar(sourceName: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TopBarActionBox(R.drawable.ic_arrow_left, stringResource(R.string.common_back), onClick = onBack)
-        if (sourceName.isNotEmpty()) {
-            Spacer(Modifier.weight(1f))
-            MusicSourcePill(sourceName)
+        Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            if (sourceName.isNotEmpty()) Text(sourceName, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-private fun MusicSourcePill(sourceName: String) {
-    Box(
-        modifier = Modifier
-            .height(40.dp)
-            .glassTopBarSurface(CapsuleShape, MaterialTheme.colorScheme.surfaceBright)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = sourceName,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 170.dp),
-        )
+        androidx.compose.material3.IconButton(onClick = onTimer) {
+            Icon(painterResource(R.drawable.ic_detail_timer),
+                if (timerActive) "定时已开启" else "定时关闭",
+                tint = if (timerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
@@ -342,10 +327,10 @@ private fun MusicBottomActions(
     ) {
         Box(
             modifier = Modifier
-                .width(PlaybackControlsWidth)
-                .height(66.dp)
+                .width(296.dp)
+                .height(60.dp)
                 .clip(CapsuleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .42f))
                 .padding(8.dp),
         ) {
             Row(
@@ -508,7 +493,7 @@ private fun MusicInfo(title: String, subtitle: String) {
             .fillMaxWidth()
             .padding(horizontal = 28.dp)
             .padding(bottom = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
     ) {
         Text(
             text = title,
@@ -569,132 +554,24 @@ private fun MusicLyrics(
 }
 
 @Composable
-private fun MusicWaveProgress(
-    positionMs: Long,
-    durationMs: Long,
-    waveSeed: Int,
-    playing: Boolean,
-    onSeek: (Long) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var dragging by remember { mutableStateOf(false) }
-    var dragFraction by remember { mutableFloatStateOf(0f) }
-    var widthPx by remember { mutableFloatStateOf(1f) }
-    val amplitudes = remember { WaveAmplitudeCache() }
-    val duration = durationMs.coerceAtLeast(1L)
-    val fraction = if (dragging) dragFraction else (positionMs.toFloat() / duration).coerceIn(0f, 1f)
-
-    val phaseState = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing) {
-        if (!playing) {
-            phaseState.value = 0f
-            return@LaunchedEffect
-        }
-        var startNanos = 0L
-        var lastEmitNanos = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (startNanos == 0L) {
-                    startNanos = now
-                    lastEmitNanos = now
-                }
-                if (now - lastEmitNanos >= WAVE_FRAME_INTERVAL_NANOS) {
-                    lastEmitNanos = now
-                    val elapsed = (now - startNanos) % WAVE_PERIOD_NANOS
-                    phaseState.value = elapsed.toFloat() / WAVE_PERIOD_NANOS.toFloat() * TWO_PI
-                }
-            }
-        }
-    }
-
-    val playedColor = MaterialTheme.colorScheme.onSurface
-    val idleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
-
-    Column(modifier = modifier) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
-                .pointerInput(durationMs) {
-                    detectTapGestures { offset ->
-                        if (durationMs > 0) {
-                            val target = (offset.x / size.width).coerceIn(0f, 1f)
-                            onSeek((target * durationMs).toLong())
-                        }
-                    }
-                }
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { delta ->
-                        dragFraction = (dragFraction + delta / widthPx).coerceIn(0f, 1f)
-                    },
-                    onDragStarted = { offset ->
-                        dragging = true
-                        dragFraction = (offset.x / widthPx).coerceIn(0f, 1f)
-                    },
-                    onDragStopped = {
-                        dragging = false
-                        if (durationMs > 0) onSeek((dragFraction * durationMs).toLong())
-                    },
-                ),
-        ) {
-            val barWidth = 3.dp.toPx()
-            val step = barWidth + 1.5.dp.toPx()
-            val count = (size.width / step).toInt().coerceAtLeast(1)
-            val centerY = size.height / 2f
-            val minHeight = 4.dp.toPx()
-            val maxHeight = (size.height - 2.dp.toPx()).coerceAtLeast(minHeight)
-            val playedX = size.width * fraction
-            val phase = phaseState.value
-            val amplitudeValues = amplitudes.get(count, waveSeed)
-
-            for (index in 0 until count) {
-                val amplitude = amplitudeValues[index] *
-                    (0.84f + 0.16f * sin(phase + index * 0.35f))
-                val barHeight = (minHeight + (maxHeight - minHeight) * amplitude)
-                    .coerceIn(minHeight, maxHeight)
-                val x = index * step + barWidth / 2f
-                drawRoundRect(
-                    color = if (x <= playedX) playedColor else idleColor,
-                    topLeft = Offset(x - barWidth / 2f, centerY - barHeight / 2f),
-                    size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = formatDuration(if (dragging) (dragFraction * durationMs).toLong() else positionMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = formatDuration(durationMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun MusicSeekBar(position: Long, duration: Long, seek: (Long) -> Unit) {
+    var drag by remember(duration) { mutableStateOf<Float?>(null) }
+    val end = duration.coerceAtLeast(1L)
+    val positionMs = (drag?.let { (it * end).toLong() } ?: position).coerceIn(0L, end)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
+        androidx.compose.material3.Slider(
+            value = drag ?: (positionMs.toFloat() / end),
+            onValueChange = { drag = it },
+            onValueChangeFinished = { drag?.let { seek((it * end).toLong()) }; drag = null },
+            enabled = duration > 0,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatDuration(positionMs), style = MaterialTheme.typography.labelMedium)
+            Text(if (duration > 0) "−" + formatDuration(end - positionMs) else "--:--",
+                style = MaterialTheme.typography.labelMedium)
         }
     }
 }
-
-private val SkipButtonSize = 64.dp
-
-private val PlayButtonWidth = 84.dp
-
-private val PlayButtonHeight = 76.dp
-
-private val SkipToPlayGap = 20.dp
-
-private val PlayToSkipGap = 22.dp
-
-private val PlaybackControlsWidth = SkipButtonSize * 2 + PlayButtonWidth + SkipToPlayGap + PlayToSkipGap
 
 @Composable
 private fun MusicControls(
@@ -710,23 +587,22 @@ private fun MusicControls(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ScallopControlButton(
+        MusicSkipButton(
             iconRes = R.drawable.player_ic_prev,
             label = stringResource(R.string.music_previous),
             onClick = onPrevious,
         )
-        Spacer(Modifier.width(SkipToPlayGap))
+        Spacer(Modifier.width(26.dp))
         Box(
             modifier = Modifier
-                .size(width = PlayButtonWidth, height = PlayButtonHeight)
-                .clip(PlayButtonShape)
-                .background(MaterialTheme.colorScheme.primary)
+                .size(72.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
                 .clickable(onClick = onTogglePlay),
             contentAlignment = Alignment.Center,
         ) {
             if (buffering) {
                 CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     strokeWidth = 3.dp,
                     modifier = Modifier.size(34.dp),
                 )
@@ -736,13 +612,13 @@ private fun MusicControls(
                         if (playing) R.drawable.player_ic_pause else R.drawable.player_ic_play,
                     ),
                     contentDescription = stringResource(if (playing) R.string.common_pause else R.string.common_play),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(40.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(54.dp),
                 )
             }
         }
-        Spacer(Modifier.width(PlayToSkipGap))
-        ScallopControlButton(
+        Spacer(Modifier.width(26.dp))
+        MusicSkipButton(
             iconRes = R.drawable.player_ic_next,
             label = stringResource(R.string.music_next),
             onClick = onNext,
@@ -751,16 +627,15 @@ private fun MusicControls(
 }
 
 @Composable
-private fun ScallopControlButton(
+private fun MusicSkipButton(
     @DrawableRes iconRes: Int,
     label: String,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(SkipButtonSize)
-            .clip(ScallopIconShape)
-            .background(MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.5f))
+            .size(52.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -774,42 +649,6 @@ private fun ScallopControlButton(
 }
 
 private val CapsuleShape = RoundedCornerShape(percent = 50)
-
-private val PlayButtonShape: Shape = EggShape()
-
-private class EggShape(
-    private val topControl: Float = 0.45f,
-    private val bottomControl: Float = 0.60f,
-) : Shape {
-
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val rx = w / 2f
-        val path = Path().apply {
-            moveTo(cx, 0f)
-            cubicTo(cx + rx * topControl, 0f, cx + rx, h * 0.18f, cx + rx, h * 0.55f)
-            cubicTo(cx + rx, h * 0.85f, cx + rx * bottomControl, h, cx, h)
-            cubicTo(cx - rx * bottomControl, h, cx - rx, h * 0.85f, cx - rx, h * 0.55f)
-            cubicTo(cx - rx, h * 0.18f, cx - rx * topControl, 0f, cx, 0f)
-            close()
-        }
-        return Outline.Generic(path)
-    }
-}
-
-private val ScallopIconShape: Shape = ScallopShape()
-
-private val TWO_PI = (2f * PI).toFloat()
-
-private const val WAVE_PERIOD_NANOS = 2_000_000_000L
-
-private const val WAVE_FRAME_INTERVAL_NANOS = 1_000_000_000L / 30
 
 @Composable
 private fun MusicTipOverlay(tip: PlayerTipState) {
@@ -835,34 +674,6 @@ private fun MusicTipOverlay(tip: PlayerTipState) {
             }
         }
     }
-}
-
-private class WaveAmplitudeCache {
-    private var seed = Int.MIN_VALUE
-    private var count = -1
-    private var values = FloatArray(0)
-
-    fun get(count: Int, seed: Int): FloatArray {
-        if (count != this.count || seed != this.seed) {
-            this.count = count
-            this.seed = seed
-            values = FloatArray(count) { waveAmplitude(it, seed) }
-        }
-        return values
-    }
-}
-
-private fun waveAmplitude(index: Int, seed: Int): Float {
-    val fine = waveNoise(index, seed)
-    val coarse = waveNoise(index / 5, seed + 17)
-    return (0.35f + 0.65f * (0.6f * fine + 0.4f * coarse)).coerceIn(0.15f, 1f)
-}
-
-private fun waveNoise(value: Int, seed: Int): Float {
-    var x = value * 374761393 + seed * 668265263
-    x = (x xor (x shr 13)) * 1274126177
-    x = x xor (x shr 16)
-    return (x and 0x7FFFFFFF).toFloat() / 0x7FFFFFFF.toFloat()
 }
 
 internal fun lyricIndex(lines: List<LyricLine>, positionMs: Long): Int {

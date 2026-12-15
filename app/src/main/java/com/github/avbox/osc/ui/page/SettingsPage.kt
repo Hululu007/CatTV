@@ -218,7 +218,6 @@ fun SettingsPage(
                     { com.github.avbox.osc.ui.AgeBadgeSettings.select(modes[it]) },
                     valueText = options[modes.indexOf(com.github.avbox.osc.ui.AgeBadgeSettings.mode).coerceAtLeast(0)])
 
-                SettingsRow(title = "TMDB 刮削与图片", onClick = { ConfigManageActivity.start(context, ConfigMode.Tmdb) })
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
                         title = stringResource(R.string.media_badges_title),
@@ -229,6 +228,17 @@ fun SettingsPage(
             }
             5 -> SubtitleControls()
             6 -> SettingsGroup(title = null) {
+            val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
+            SettingsCard(SettingsCardPosition.SINGLE) {
+                com.github.avbox.osc.ui.components.SettingsOptionMenuRow(
+                    title = stringResource(R.string.hero_font_color),
+                    options = listOf(stringResource(R.string.hero_font_white), stringResource(R.string.hero_font_black)),
+                    valueText = stringResource(if (whiteText) R.string.hero_font_white else R.string.hero_font_black),
+                    selectedIndex = if (whiteText) 0 else 1,
+                    onSelect = { com.github.avbox.osc.util.HomeSettings.setWhiteText(it == 0) },
+                )
+            }
+
                 val choosing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
@@ -417,12 +427,14 @@ fun SettingsPage(
             12 -> SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.FIRST) {
                     SettingsRow(
-                        title = stringResource(R.string.settings_about),
-                        subtitle = stringResource(R.string.settings_about_subtitle),
+                        title = "开源及使用声明",
+                        subtitle = "版本 $StatementVersion · 开源出处",
                         iconRes = R.drawable.ic_settings_about,
-                        onClick = { aboutSheet = true },
+                        onClick = { disclaimer = true },
                     )
                 }
+                TextButton({ aboutSheet = true }) { Text("项目主页 · GitHub") }
+                SupportEntry()
                 SettingsCard(SettingsCardPosition.LAST) {
                     SettingsRow(
                         title = stringResource(R.string.settings_update),
@@ -457,7 +469,7 @@ fun SettingsPage(
 
     if (disclaimer) DisclaimerDialog { disclaimer = false }
     if (aboutSheet) {
-        AboutSheet(versionName = versionName, onDismiss = { aboutSheet = false })
+        AboutSheet(versionName = versionName, onStatement = { aboutSheet = false; disclaimer = true }, onDismiss = { aboutSheet = false })
     }
 
     pendingUpdate?.let { update ->
@@ -531,7 +543,7 @@ fun SettingsPage(
 }
 
 @Composable
-private fun AboutSheet(versionName: String, onDismiss: () -> Unit) {
+private fun AboutSheet(versionName: String, onStatement: () -> Unit, onDismiss: () -> Unit) {
     AVBoxBottomSheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.settings_about),
@@ -554,12 +566,7 @@ private fun AboutSheet(versionName: String, onDismiss: () -> Unit) {
             TextButton(onClick = { uriHandler.openUri("https://github.com/cx342662/CatTV") }) {
                 Text("GitHub · cx342662/CatTV")
             }
-            Text(
-                text = stringResource(R.string.settings_about_disclaimer),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            TextButton(onClick = onStatement) { Text("CatTV 开源及使用声明 · v$StatementVersion") }
         }
     }
 }

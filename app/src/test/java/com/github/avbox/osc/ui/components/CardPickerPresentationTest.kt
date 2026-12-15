@@ -58,7 +58,8 @@ class CardPickerPresentationTest {
             MaterialTheme { com.github.avbox.osc.ui.page.LauncherIconSettings() }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("桌面图标").assertExists()
+        compose.onNodeWithText("手绘猫").assertExists()
+        compose.onNodeWithText("闪光猫").assertExists()
         compose.onNodeWithText("蓝色").assertExists()
     }
 

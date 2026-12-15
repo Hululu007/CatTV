@@ -73,31 +73,62 @@ class DanmakuApi {
         }
 
         @JvmStatic
-        suspend fun search(name: String?, episode: String?): String? {
+        suspend fun search(name: String?, episode: String?, pageUrl: String? = null): String? {
             val apiUrl = getApiUrl()
             if (TextUtils.isEmpty(apiUrl)) return null
             val seq = nextSearch()
             return withContext(Dispatchers.IO) {
-                try {
-                    if (!hasPlaceholder(apiUrl) && !isDanmakuSearchApi(apiUrl)) {
-                        searchBuiltin(apiUrl, name, episode, seq)
-                    } else {
-                        searchRemote(apiUrl, name, episode, seq)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (th: Throwable) {
+                val page = PlatformPage.parse(pageUrl)
+                if (page != null) platformComments(page, apiUrl, seq)?.let { return@withContext it }
+                val endpoints = listOf(apiUrl, BUILTIN_API).distinctBy { normalizeBaseUrl(it) }
+                for (endpoint in endpoints) {
                     ensureCurrent(seq)
-                    AppLog.e("echo-danmaku search start error: " + th.message)
-                    null
+                    val result = try {
+                        if (!hasPlaceholder(endpoint) && !isDanmakuSearchApi(endpoint)) {
+                            searchBuiltin(endpoint, name, episode, seq)
+                        } else searchRemote(endpoint, name, episode, seq)
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                    if (!result.isNullOrBlank()) return@withContext result
+                }
+                null
+            }
+        }
+
+        private suspend fun platformComments(page: PlatformPage, endpoint: String, seq: Int): String? {
+            suspend fun get(url: String): String {
+                val call = OkHttp.newCall(OkHttp.client(6000L), url, TAG)
+                return awaitResponse(call, seq).use {
+                    ensureCurrent(seq)
+                    if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+                    val bytes = it.peekBody(4194305L).bytes()
+                    if (bytes.size > 4194304) throw IOException("oversized comment response")
+                    String(bytes, Charsets.UTF_8)
                 }
             }
+            try {
+                PlatformDanmu.direct(page, ::get)?.let { return it }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { ensureCurrent(seq) }
+            for (base in listOf(endpoint, BUILTIN_API).filter { !hasPlaceholder(it) && it.startsWith("https://") && !it.contains("?") }
+                .map { normalizeBaseUrl(it.trimEnd('/').removeSuffix("/danmaku")) }.distinct()) {
+                try {
+                    val body = get("$base/api/v2/comment?url=" + encode(page.url) + "&format=json")
+                    val xml = if (body.contains("<d p=") && body.contains("</i>")) body else commentJsonToXml(body)
+                    if (xml.isNotBlank()) return xml
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { ensureCurrent(seq) }
+            }
+            return null
         }
 
         @JvmStatic
         suspend fun searchList(name: String?, episode: String?, builtin: Boolean = false): List<DanmuSearchResult> {
             val seq = nextSearch()
             return withContext(Dispatchers.IO) {
+                PlatformPage.parse(name)?.let { page ->
+                    return@withContext listOf(DanmuSearchResult(page.label + " · 播放页弹幕", page.url, true))
+                }
                 val apiUrl = if (builtin) BUILTIN_API else getApiUrl()
                 if (TextUtils.isEmpty(apiUrl)) throw DanmakuException(str(R.string.danmu_search_api_empty))
                 try {
@@ -120,6 +151,10 @@ class DanmakuApi {
             val seq = nextSearch()
             if (result == null || TextUtils.isEmpty(result.url)) throw DanmakuException(str(R.string.danmu_url_empty))
             if (!result.isBuiltIn) return result.url
+            PlatformPage.parse(result.url)?.let { page ->
+                return withContext(Dispatchers.IO) { platformComments(page, getApiUrl(), seq) }
+                    ?: throw DanmakuException("该播放页未返回弹幕，请尝试片名搜索")
+            }
             return withContext(Dispatchers.IO) {
                 val body = try {
                     requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), result.url, TAG), seq, true)
@@ -574,7 +609,7 @@ class DanmakuApi {
             if (comments.isEmpty()) return ""
             val builder = StringBuilder()
             builder.append("<i>")
-            for (item in comments) {
+            for (item in comments.distinctBy { it.getParam().substringBefore(',') to it.getText() }) {
                 builder.append("<d p=\"").append(escapeXml(item.getParam())).append("\">")
                         .append(escapeXml(item.getText())).append("</d>")
             }

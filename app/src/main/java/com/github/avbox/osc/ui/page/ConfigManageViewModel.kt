@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 
 data class SubscribeSource(val name: String, val url: String)
 
@@ -100,6 +101,15 @@ internal fun parseSubscribe(value: String): SubscribeSource {
     }
 }
 
+internal fun mergePythonSources(current: List<String>, imported: List<Pair<String,String>>): ArrayList<String> {
+    val urls = current.mapTo(hashSetOf()) { parseSubscribe(it).url }
+    return ArrayList(current).apply {
+        for ((name, url) in imported) {
+            if (urls.add(url)) add(name.replace(SUBSCRIBE_SPLIT, "_") + SUBSCRIBE_SPLIT + url)
+        }
+    }
+}
+
 internal const val SUBSCRIBE_SPLIT = "\t"
 
 internal fun vodSubscribes(): List<SubscribeSource> =
@@ -118,14 +128,36 @@ class ConfigManageViewModel(
     val probingUrls = _probingUrls.asStateFlow()
     private val probeGate = kotlinx.coroutines.sync.Semaphore(3)
 
+    internal suspend fun localKinds(urls: List<String>) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val storage = android.os.Environment.getExternalStorageDirectory()
+        val root = java.io.File(com.github.avbox.osc.io.FileUtils.externalFilesPath(), "config").absoluteFile
+        val cacheDir = com.github.avbox.osc.base.App.getInstance()?.filesDir
+        urls.distinct().associateWith { url ->
+            val kind = subscriptionKind(url, "")
+            if (kind != SubscriptionKind.UNKNOWN) kind.name
+            else runCatching {
+                val local = url.startsWith("clan://localhost/")
+                val file = if (local) {
+                    java.io.File(storage, url.removePrefix("clan://localhost/").substringBefore(";md5;")).canonicalFile
+                        .takeIf { it.path.startsWith(root.canonicalPath + java.io.File.separator) }
+                } else {
+                    val key = com.github.avbox.osc.util.MD5.encode(url)
+                    if (cacheDir != null && !key.isNullOrBlank()) java.io.File(cacheDir, key) else null
+                }
+                if (file != null && file.isFile && file.length() in 1..4194304L)
+                    subscriptionKind(url, file.readText()).name else ""
+            }.getOrDefault("")
+        }
+    }
+
     fun ensureSourceStats(urls: List<String>, force: Boolean = false) {
         urls.distinct().filter { it.startsWith("http://") || it.startsWith("https://") }.forEach { url ->
-            if (url in _probingUrls.value || (!force && _sourceStats.value[url]?.isFresh(System.currentTimeMillis()) == true)) return@forEach
+            if (url in _probingUrls.value || (!force && _sourceStats.value[url]?.let { it.isFresh(System.currentTimeMillis()) && (!it.success || it.kind.isNotEmpty()) } == true)) return@forEach
             _probingUrls.value = _probingUrls.value + url
             viewModelScope.launch {
                 probeGate.acquire()
                 try {
-                    val result = com.github.avbox.osc.util.SourceProbe.probe(url) { raw ->
+                    val result = com.github.avbox.osc.util.SourceProbe.probe(url, classify = { subscriptionKind(url, it).name }) { raw ->
                         val key = url.substringAfter(";pk;", "").takeIf { it.isNotEmpty() }
                         val decoded = ApiConfig.FindResult(raw, key) ?: raw
                         if (decoded.trimStart().startsWith("#EXTM3U")) decoded
@@ -488,6 +520,40 @@ class ConfigManageViewModel(
         if (newItems.size == 1) {
             val item = parseSubscribe(newItems.first())
             if (vod) switchToVod(item) else switchToLive(item)
+        }
+    }
+
+    private var batchRunning = false
+
+    fun importPython(context: android.content.Context, files: List<android.net.Uri>) {
+        if (files.isEmpty() || batchRunning) return
+        val app = context.applicationContext
+        batchRunning = true
+        viewModelScope.launch {
+            try {
+                val known = loadSubscribes(SubscribeMode.Vod).map { parseSubscribe(it).url }.toMutableSet()
+                val imported = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    files.distinct().mapNotNull { uri ->
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        try {
+                            com.github.avbox.osc.io.importPyDocument(app, uri, known)
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { null }
+                    }
+                }
+                val current = loadSubscribes(SubscribeMode.Vod)
+                val list = mergePythonSources(current, imported)
+                val added = list.size - current.size
+                val failed = files.distinct().size - imported.size
+                if (added > 0 && !KV.put(subscribeKeyOf(SubscribeMode.Vod), list)) {
+                    _toastEvent.value = "接口保存失败，请重试"
+                } else {
+                    _vodItems.value = list
+                    _toastEvent.value = "新增 $added 个，重复 ${files.size - failed - added} 个，失败或非 PY $failed 个"
+                }
+            } finally {
+                batchRunning = false
+            }
         }
     }
 

@@ -134,6 +134,7 @@ class MusicPlayerActivity : BaseActivity(), PlaybackPage {
                         onCyclePlayMode = { cyclePlayMode() },
                         onToggleCollect = { toggleCollect() },
                         onCast = { showCast() },
+                        onTimer = { engine.setStopTimer(it) },
                     )
                 }
             }

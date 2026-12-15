@@ -16,6 +16,12 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
     private val state = PlaybackStateMachine()
     private val main = Handler(Looper.getMainLooper())
     private var mpv: MPVLib? = null
+
+    internal fun technicalProperty(name: String): String? {
+        val instance = mpv ?: return null
+        return try { instance.getPropertyString(name)?.takeIf { it.isNotBlank() } }
+        catch (_: Exception) { null }
+    }
     private var target = ""
     private var requestHeaders: Map<String, String> = emptyMap()
     private var playbackSpeed = 1f

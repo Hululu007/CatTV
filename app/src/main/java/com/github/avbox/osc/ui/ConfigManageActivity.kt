@@ -39,6 +39,15 @@ class ConfigManageActivity : BaseActivity() {
         ViewModelProvider(this, ConfigManageViewModel.defaultFactory())[ConfigManageViewModel::class.java]
     }
 
+    private val pythonLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        if (files.isNotEmpty()) configVm.importPython(applicationContext, files)
+    }
+
+    fun pickPythonFiles() {
+        SpiderStorageNotice.suppress()
+        pythonLauncher.launch(arrayOf("*/*"))
+    }
+
     private val localConfigLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {

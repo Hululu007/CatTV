@@ -124,6 +124,19 @@ internal fun isLocalSpiderName(name: String): Boolean =
 internal fun localSourceName(fileName: String): String =
     fileName.substringBeforeLast('.').ifEmpty { fileName }
 
+internal fun isPythonDocument(name: String): Boolean =
+    name.length > 3 && name.endsWith(".py", ignoreCase = true)
+
+internal fun importPyDocument(context: Context, uri: Uri, existing: Set<String>): Pair<String, String>? {
+    val name = safeFileName(getDisplayName(context, uri))
+    if (!isPythonDocument(name)) return null
+    val digest = MD5.encode(uri.toString()) ?: return null
+    val suffix = "/config/$digest/spider_${digest.take(8)}.json"
+    existing.firstOrNull { it.startsWith("clan://localhost/") && it.endsWith(suffix) }?.let { return name to it }
+    val result = importLocalPySpider(context, uri, name) ?: return null
+    return result.name to result.api
+}
+
 fun importLocalSource(
     activity: Activity,
     uri: Uri,

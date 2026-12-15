@@ -94,7 +94,7 @@ private fun badgeText(name: String, url: String, emptyText: String): String = wh
 fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val vm: ConfigManageViewModel = viewModel(factory = ConfigManageViewModel.defaultFactory())
-    var mode by rememberSaveable { mutableStateOf(ConfigMode.entries.firstOrNull { it.name == initialMode } ?: ConfigMode.Vod) }
+    val mode = ConfigMode.entries.firstOrNull { it.name == initialMode } ?: ConfigMode.Vod
     var addDialogOpen by remember { mutableStateOf(false) }
     var repoSheetOpen by remember { mutableStateOf(false) }
     val sourceStats by vm.sourceStats.collectAsState()
@@ -115,6 +115,16 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
 
     val isVod = mode == ConfigMode.Vod
     val isTmdb = mode == ConfigMode.Tmdb
+    val kindFilter = rememberSaveable { mutableStateOf("") }
+    val localKinds by androidx.compose.runtime.produceState(emptyMap<String, String>(), vodItems) {
+        if (isVod) value = vm.localKinds(vodItems.map { parseSubscribe(it).url })
+    }
+    val classified = remember(vodItems, sourceStats, localKinds) {
+        vodItems.associateWith { raw ->
+            val url = parseSubscribe(raw).url
+            sourceStats[url]?.kind?.takeIf { it.isNotBlank() && it != "UNKNOWN" } ?: localKinds[url].orEmpty()
+        }
+    }
     val currentItems = if (isVod) vodItems else liveItems
 
     LaunchedEffect(currentItems, mode) {
@@ -156,13 +166,7 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
         )
     }
     AppTopBarScaffold(
-        titleContent = {
-            Text(
-                text = stringResource(R.string.settings_config_manage),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        },
+        titleContent = {},
         navigationIcon = {
             TopBarActionBox(
                 R.drawable.ic_arrow_left,
@@ -237,31 +241,38 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
                     detectTapGestures(onTap = { focusManager.clearFocus() })
                 },
         ) {
-            CapsuleSegmentedButton(
-                options = listOf(
-                    SegmentOption(
-                        label = stringResource(R.string.common_vod),
-                        value = ConfigMode.Vod,
-                        iconPainter = painterResource(R.drawable.ic_config_vod),
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.common_tmdb),
-                        value = ConfigMode.Tmdb,
-                        iconPainter = painterResource(R.drawable.ic_config_tmdb),
-                    ),
-                    SegmentOption(
-                        label = stringResource(R.string.common_live),
-                        value = ConfigMode.Live,
-                        iconPainter = painterResource(R.drawable.ic_config_live),
-                    ),
-                ),
-                selectedValue = mode,
-                onOptionSelected = { mode = it },
-                containerColor = MaterialTheme.colorScheme.surfaceBright,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, top = topPad + 8.dp),
+            Text(
+                text = stringResource(when(mode) {
+                    ConfigMode.Vod -> R.string.common_vod
+                    ConfigMode.Live -> R.string.common_live
+                    ConfigMode.Tmdb -> R.string.common_tmdb
+                }),
+                modifier = Modifier.padding(start = 24.dp, top = topPad, bottom = 8.dp),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             )
+            if (isVod) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    val count = vodItems.count { kindFilter.value.isEmpty() || classified[it] == kindFilter.value }
+                    Text("${count} 个接口", Modifier.padding(start = 8.dp, bottom = 6.dp),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("" to "全部", "BOX" to "TVBox", "PY" to "PY", "JS" to "JS").forEach { (kind, label) ->
+                            val active = kindFilter.value == kind
+                            androidx.compose.material3.Surface(
+                                onClick = { if (manageMode) vm.exitManageMode(); kindFilter.value = kind },
+                                modifier = Modifier.weight(1f),
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(label, Modifier.padding(vertical = 11.dp), maxLines = 1,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
@@ -279,7 +290,9 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
                 label = "configSegment",
             ) { m ->
                 val vodMode = m == ConfigMode.Vod
-                val configItems = if (vodMode) vodItems else liveItems
+                val configItems = if (vodMode) vodItems.filter {
+                    kindFilter.value.isEmpty() || classified[it] == kindFilter.value
+                } else liveItems
                 if (m == ConfigMode.Tmdb) {
                     ConfigTmdbScreen(
                         state = tmdbState,
@@ -302,7 +315,7 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
                         }
                         LoadStateBox(
                             state = LoadState.Empty,
-                            emptyText = stringResource(
+                            emptyText = if (vodMode && kindFilter.value.isNotEmpty()) "该分类暂无接口" else stringResource(
                                 if (vodMode) R.string.config_empty_subscribe
                                 else R.string.config_empty_live_source
                             ),
@@ -394,6 +407,10 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
     val editing = editTarget
     if (addDialogOpen || editing != null) {
         AddSubscribeDialog(
+            onPython = if (isVod && editing == null && context is ConfigManageActivity) ({
+                context.pickPythonFiles()
+                addDialogOpen = false
+            }) else null,
             title = if (editing != null) {
                 if (isVod) stringResource(R.string.config_edit_subscribe) else stringResource(R.string.config_edit_live_source)
             } else {
@@ -647,6 +664,7 @@ private fun DisabledSourceTag() {
 
 @Composable
 private fun AddSubscribeDialog(
+    onPython: (() -> Unit)?,
     title: String,
     urlSupportingText: String,
     initialName: String,
@@ -679,6 +697,7 @@ private fun AddSubscribeDialog(
                     text = title,
                     modifier = Modifier.weight(1f),
                 )
+                if (onPython != null) TextButton(onClick = onPython) { Text("批量导入 PY") }
                 Box(
                     modifier = Modifier
                         .size(40.dp)

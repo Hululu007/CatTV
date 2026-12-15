@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -93,8 +94,8 @@ import kotlinx.coroutines.launch
 
 private enum class AppTab(@StringRes val labelRes: Int, @DrawableRes val icon: Int) {
     HOME(R.string.tab_home, R.drawable.ic_tab_home),
+    BRANDS(R.string.tab_brands, R.drawable.ic_tab_brands),
     RECORDS(R.string.tab_records, R.drawable.ic_tab_records),
-    FOLLOWING(R.string.tab_following, R.drawable.ic_tab_following),
     SETTINGS(R.string.tab_mine, R.drawable.ic_tab_mine),
 }
 
@@ -137,6 +138,8 @@ private fun MainContent() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { AppTab.entries.size })
+    val brandId = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    val brandSearch = remember { androidx.compose.runtime.mutableStateOf(false) }
     val homeViewModel: HomeViewModel = viewModel()
 
     LaunchedEffect(Unit) {
@@ -149,7 +152,7 @@ private fun MainContent() {
                     Toast.makeText(context, context.getString(R.string.toast_source_auto_disabled), Toast.LENGTH_LONG).show()
                 }
                 if (UiSettingsState.config.defaultLoadLive) {
-                    context.startActivity(Intent(context, LivePlayActivity::class.java))
+                    context.startActivity(Intent(context, LivePlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
                 }
             }
         }
@@ -205,6 +208,14 @@ private fun MainContent() {
     val layoutDirection = LocalLayoutDirection.current
 
     val tablet = com.github.avbox.osc.ui.adaptive().tablet
+    val homeActive = pagerState.currentPage == AppTab.HOME.ordinal
+    val homeHidden = remember(homeActive, density, tablet) { androidx.compose.runtime.mutableStateOf(false) }
+    val brandActive = pagerState.currentPage == AppTab.BRANDS.ordinal
+    val navHidden = remember(brandActive, density, tablet) { androidx.compose.runtime.mutableStateOf(false) }
+    val slide = androidx.compose.animation.core.animateFloatAsState(
+        if ((brandActive && navHidden.value) || (homeActive && homeHidden.value)) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(190), label = "brandNavigation")
+    val navMotion = Modifier.graphicsLayer { translationY = size.height * slide.value }
     val navAxis = NavAxis.Horizontal
     val floating = liquidGlassEnabled || tablet
     val railMode = navAxis == NavAxis.Vertical
@@ -241,7 +252,7 @@ private fun MainContent() {
     val liveActionLabel = stringResource(R.string.common_live)
     val liveActionItem = remember(liveActionLabel) { GlassTabItem(R.drawable.ic_live_fab, liveActionLabel) }
     val openLive: () -> Unit = remember(context) {
-        { context.startActivity(Intent(context, LivePlayActivity::class.java)) }
+        { context.startActivity(Intent(context, LivePlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
     }
     CompositionLocalProvider(
         LocalSheetHost provides sheetHost,
@@ -254,6 +265,7 @@ private fun MainContent() {
                 bottomBar = {
                     if (surfaceNavVisible && !railMode) {
                         ShortNavigationBar(
+                            modifier = navMotion,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                             AppTab.entries.forEachIndexed { index, tab ->
@@ -304,11 +316,11 @@ private fun MainContent() {
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        userScrollEnabled = navAnimationEnabled,
+                        userScrollEnabled = navAnimationEnabled && pagerState.settledPage != AppTab.BRANDS.ordinal,
                         beyondViewportPageCount = 3,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (floating) Modifier else Modifier.padding(innerPadding)),
+                            .then(if (floating || brandActive) Modifier else Modifier.padding(innerPadding)),
                     ) { page ->
                         val pageLifecycleOwner = rememberLifecycleOwner(
                             maxLifecycle = if (page == pagerState.targetPage) {
@@ -319,9 +331,13 @@ private fun MainContent() {
                         )
                         CompositionLocalProvider(LocalLifecycleOwner provides pageLifecycleOwner) {
                             when (AppTab.entries[page]) {
-                                AppTab.HOME -> HomePage(homeViewModel, pageContentPadding)
+                                AppTab.HOME -> HomePage(homeViewModel, pageContentPadding, homeHidden) { id ->
+                                    brandSearch.value = false
+                                    brandId.value = id
+                                    selectTab(AppTab.BRANDS.ordinal)
+                                }
                                 AppTab.RECORDS -> RecordsPage(contentPadding = pageContentPadding)
-                                AppTab.FOLLOWING -> FollowingPage(contentPadding = pageContentPadding)
+                                AppTab.BRANDS -> BrandPage(homeViewModel, if (floating) pageContentPadding else innerPadding, brandSearch, brandActive, navHidden, brandId)
                                 AppTab.SETTINGS -> SettingsPage(contentPadding = pageContentPadding)
                             }
                         }
@@ -337,6 +353,7 @@ private fun MainContent() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(navBandExtent)
+                            .then(navMotion)
                             .align(Alignment.BottomCenter)
                             .background(Brush.verticalGradient(0f to Color.Transparent, 1f to scrimColor)),
                     )
@@ -346,6 +363,7 @@ private fun MainContent() {
                         Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            .then(navMotion)
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .padding(horizontal = 16.dp)
                             .padding(bottom = NavMetrics.MARGIN_DP.dp)
@@ -385,7 +403,8 @@ private fun MainContent() {
                         iconScale = com.github.avbox.osc.ui.theme.ControlSizeState.scale(3) *
                             com.github.avbox.osc.ui.theme.ControlSizeState.scale(5),
                     ) {
-                        context.startActivity(Intent(context, com.github.avbox.osc.ui.SearchActivity::class.java))
+                        if (pagerState.currentPage == AppTab.BRANDS.ordinal) brandSearch.value = true
+                        else context.startActivity(Intent(context, com.github.avbox.osc.ui.SearchActivity::class.java))
                     }
                     }
                     }

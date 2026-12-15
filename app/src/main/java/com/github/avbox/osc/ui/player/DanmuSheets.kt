@@ -264,7 +264,7 @@ fun DanmuSearchSheet(sheet: DanmuSearchSheetState, onDismiss: () -> Unit) {
                     SheetInput(
                         value = word,
                         onValueChange = { word = it },
-                        hint = stringResource(R.string.danmu_search_hint),
+                        hint = "片名或平台播放页链接",
                         modifier = Modifier.weight(1f),
                         onSubmit = { search(word) },
                     )

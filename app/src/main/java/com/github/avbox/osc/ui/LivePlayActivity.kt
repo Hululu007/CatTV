@@ -169,7 +169,18 @@ class LivePlayActivity : BaseActivity() {
 
     override fun keepStatusBarHidden(): Boolean = fullScreen
 
+    @Suppress("DEPRECATION")
+    override fun finish() {
+        super.finish()
+        if (android.os.Build.VERSION.SDK_INT < 34) overridePendingTransition(0, 0)
+    }
+
     override fun init() {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(android.app.Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        }
         enableTransparentEdgeToEdge()
         applyStatusBarAppearance()
         vm.attachSettingsSource(settingSource)

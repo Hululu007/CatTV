@@ -333,9 +333,31 @@ class ExoPlayer(context: Context) : KernelPlayer(), PictureEffectHost {
 
     fun rebufferCount(): Int = engine?.rebufferCount ?: 0
 
+    internal fun compatibleDecoder(software: Boolean): String? {
+        val format = selectedVideoFormat ?: return null
+        val mime = format.sampleMimeType ?: return null
+        if (format.drmInitData != null) return null
+        if (software) {
+            val manager = appContext.getSystemService(android.app.ActivityManager::class.java)
+            val pixels = format.width.toLong() * format.height
+            if (manager?.isLowRamDevice == true && (pixels > 1920L * 1080 ||
+                (pixels >= 1920L * 1080 && format.frameRate > 30f))) return null
+        }
+        val selector = androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT
+        return runCatching { selector.getDecoderInfos(mime, false, false) }.getOrNull()
+            ?.firstOrNull { info ->
+                (if (software) info.softwareOnly else info.hardwareAccelerated) &&
+                    runCatching { info.isFormatSupported(appContext, format) }.getOrDefault(false)
+            }?.name
+    }
+
+    fun convertedDovi(): Boolean = engine?.convertedDovi == true
+
     fun videoDecoderName(): String = engine?.videoDecoderName ?: ""
 
     fun videoDecodeKind(): PlayerDecodeKind = engine?.videoDecodeKind ?: PlayerDecodeKind.UNKNOWN
+
+    fun activeAudioDecoder(): String? = engine?.activeAudioDecoder
 
     fun audioCodecChoice(): AudioCodecChoice? = engine?.audioCodecChoice
 

@@ -2,7 +2,6 @@ package com.github.avbox.osc.player
 
 import android.net.Uri
 import android.text.TextUtils
-import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.github.avbox.osc.R
 import com.github.avbox.osc.bean.SourceBean
 import com.github.avbox.osc.bean.VodInfo
@@ -172,22 +171,6 @@ class PlaybackRetryDelegate(private val host: Host) {
         return true
     }
 
-    private fun softwareDecodeCandidateName(): String? {
-        val exo = host.view()?.mediaPlayer() as? ExoPlayer ?: return null
-        val mime = exo.selectedVideoFormat?.sampleMimeType ?: return null
-        return runCatching {
-            MediaCodecSelector.PREFER_SOFTWARE.getDecoderInfos(mime, false, false)
-        }.getOrNull()?.firstOrNull()?.name
-    }
-
-    private fun hardDecodeCandidateName(): String? {
-        val exo = host.view()?.mediaPlayer() as? ExoPlayer ?: return null
-        val mime = exo.selectedVideoFormat?.sampleMimeType ?: return null
-        return runCatching {
-            MediaCodecSelector.DEFAULT.getDecoderInfos(mime, false, false)
-        }.getOrNull()?.firstOrNull()?.name
-    }
-
     private fun tryDecodeFallback(): Boolean {
         if (exoLastErrorTrackKind() == ExoPlayer.ERROR_TRACK_AUDIO) return false
         val st = host.attemptState()
@@ -202,9 +185,15 @@ class PlaybackRetryDelegate(private val host: Host) {
         }
         val codecInfo = host.videoCodecInfo()
         val currentCodec = codecInfo.decoderName
+        val player = host.view()?.mediaPlayer() as? ExoPlayer ?: return false
+        val candidate = player.compatibleDecoder(toSoftware)
+        if (candidate == null || candidate == currentCodec) {
+            AppLog.i("decode fallback skipped: no distinct compatible decoder software=$toSoftware current=$currentCodec")
+            return false
+        }
         if (toSoftware) {
             if (DecodeDecision.shouldSkipSoftDecodeFallback(
-                    softwareDecodeCandidateName(),
+                    candidate,
                     currentCodec,
                     codecInfo.kind,
                 )
@@ -213,7 +202,7 @@ class PlaybackRetryDelegate(private val host: Host) {
                 return false
             }
         } else {
-            val hardCandidate = hardDecodeCandidateName()
+            val hardCandidate = candidate
             if (DecodeDecision.shouldSkipHardDecodeFallback(
                     hardCandidate,
                     currentCodec,

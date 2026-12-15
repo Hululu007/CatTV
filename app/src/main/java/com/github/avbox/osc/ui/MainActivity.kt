@@ -108,7 +108,15 @@ class MainActivity : BaseActivity() {
         PermissionHelper.requestNotificationIfNeeded(this)
         findViewById<ComposeView>(R.id.compose_view).setContent {
             AVBoxTheme {
-                MainScreen()
+                val prefs = getSharedPreferences("cattv_onboarding", MODE_PRIVATE)
+                val accepted = androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(prefs.getInt("statement_version", 0) >= com.github.avbox.osc.ui.page.StatementVersion)
+                }
+                if (accepted.value) MainScreen()
+                else com.github.avbox.osc.ui.page.DisclaimerDialog(required = true) {
+                    prefs.edit().putInt("statement_version", com.github.avbox.osc.ui.page.StatementVersion).apply()
+                    accepted.value = true
+                }
             }
         }
     }

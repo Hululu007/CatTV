@@ -11,7 +11,6 @@
     <string name="home_load_partial_timeout">部分內容載入超時，可下拉重新整理重試</string>
     <string name="toast_network_error">網絡錯誤</string>
     <string name="thunder_error_network_refused">拒絕的網絡連接</string>
-    <string name="settings_about_disclaimer">本軟件僅提供聚合展示功能，所有資源均來自互聯網，軟件不參與任何內建、製作、上傳、儲存、下載等內容，也不接受任何捐贈、打賞、付費等謀利行為，軟件僅供開源學習參考，請於安裝後24小時內刪除。\n\n打包分發請保留出處\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
     <string name="preload_play_cache">邊播邊緩存</string>
     <string name="preload_cache_size">緩存容量</string>
     <string name="settings_clear_cache">清除緩存</string>
@@ -132,8 +131,8 @@
     <string name="settings_short_drama">短剧模式</string>
     <string name="settings_short_drama_hint">竖屏全屏隐藏控件，上滑下一集、下滑上一集，轻点显示操作</string>
     <string name="detail_episode_season_metadata">第%1$d季 · 第%2$d集</string>
-<string name="launcher_icon_title">桌面图标</string>
-<string-array name="launcher_icon_choices"><item>默认</item><item>蓝色</item><item>红色</item><item>白色</item></string-array>
+<string name="launcher_icon_title">应用图标</string>
+<string-array name="launcher_icon_choices"><item>默认</item><item>蓝色</item><item>红色</item><item>白色</item><item>手绘猫</item><item>闪光猫</item></string-array>
 <string name="media_badges_catalog_count">%1$d 个徽章 · %2$d 个分组</string>
 <string name="media_badges_all">全部徽章</string>
 <string name="card_show_title">显示标题</string>

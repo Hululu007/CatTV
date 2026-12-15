@@ -64,6 +64,7 @@ fun AppTopBarScaffold(
     topScrimEnabled: Boolean = true,
     floatingBottomInset: Dp = 0.dp,
     floatingActions: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+    topMotion: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.BoxScope.(topPadding: androidx.compose.ui.unit.Dp, bottomPadding: androidx.compose.ui.unit.Dp) -> Unit,
 ) {
     val scrollBehavior = if (collapseEnabled) {
@@ -91,7 +92,7 @@ fun AppTopBarScaffold(
                 LocalTopBarGlassBackdrop provides glassBackdrop.takeIf { glassEnabled }
             ) {
                 TopAppBar(
-                    modifier = Modifier
+                    modifier = topMotion
                         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                         .padding(start = topBarStartInset),
                     windowInsets = WindowInsets(0, 0, 0, 0),

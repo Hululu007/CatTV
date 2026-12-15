@@ -152,11 +152,11 @@ class PlaybackFetch(private val controller: PlaybackController) {
                 }
                 if (TextUtils.isEmpty(danmaku)) {
                     checkDanmu("", null)
-                    searchDanmu("")
+                    searchDanmu(url)
                 } else {
                     checkDanmu(danmaku) {
                         if (TextUtils.equals(danmuProgressKey, controller.progressKey())) {
-                            searchDanmu("")
+                            searchDanmu(url)
                         }
                     }
                 }
@@ -200,14 +200,15 @@ class PlaybackFetch(private val controller: PlaybackController) {
         return value.contains("lyric") || value.contains("lrc") || name.contains("歌词") // i18n: keep
     }
 
-    private fun searchDanmu(danmaku: String) {
-        if (!TextUtils.isEmpty(danmaku) || !DanmakuApi.canSearch(controller.sourceBean())) return
+    private fun searchDanmu(resolved: String) {
+        if (!DanmakuApi.canSearch(controller.sourceBean())) return
         val vod = controller.vod() ?: return
         val series = controller.currentSeries(vod.playFlag, vod.playIndex)
         val key = controller.progressKey()
         danmuJob?.cancel()
         danmuJob = scope.launch {
-            val url = DanmakuApi.search(vod.name, if (series == null) "" else series.name)
+            val page = com.github.avbox.osc.api.PlatformPage.parse(series?.url)?.url ?: resolved
+            val url = DanmakuApi.search(vod.name, series?.name.orEmpty(), page)
             if (!TextUtils.equals(key, controller.progressKey())) return@launch
             checkDanmu(url ?: "", null)
         }

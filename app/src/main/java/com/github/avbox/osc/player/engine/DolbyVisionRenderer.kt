@@ -11,7 +11,7 @@ import androidx.media3.exoplayer.RendererConfiguration
 import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.source.SampleStream
 
-internal class DolbyVisionRenderer(renderer: Renderer, private val compatibility: DolbyVisionCompatibility) : ForwardingRenderer(renderer) {
+internal class DolbyVisionRenderer(renderer: Renderer, private val compatibility: DolbyVisionCompatibility, private val converted: (Boolean) -> Unit = {}) : ForwardingRenderer(renderer) {
     private var source: SampleStream? = null
     private val adaptedCapabilities = object : RendererCapabilities by renderer.capabilities {
         override fun supportsFormat(format: Format): Int = renderer.capabilities.supportsFormat(compatibility.adaptedFormat(format) ?: format)
@@ -21,12 +21,14 @@ internal class DolbyVisionRenderer(renderer: Renderer, private val compatibility
 
     override fun enable(configuration: RendererConfiguration, formats: Array<Format>, stream: SampleStream, positionUs: Long,
         joining: Boolean, mayRenderStartOfStream: Boolean, startPositionUs: Long, offsetUs: Long, mediaPeriodId: MediaPeriodId) {
+        converted(false)
         source = stream
         super.enable(configuration, adapt(formats), AdaptedStream(stream, formats.firstOrNull()), positionUs,
             joining, mayRenderStartOfStream, startPositionUs, offsetUs, mediaPeriodId)
     }
 
     override fun replaceStream(formats: Array<Format>, stream: SampleStream, startPositionUs: Long, offsetUs: Long, mediaPeriodId: MediaPeriodId) {
+        converted(false)
         source = stream
         super.replaceStream(adapt(formats), AdaptedStream(stream, formats.firstOrNull()), startPositionUs, offsetUs, mediaPeriodId)
     }
@@ -34,7 +36,7 @@ internal class DolbyVisionRenderer(renderer: Renderer, private val compatibility
     override fun getStream(): SampleStream? = source
 
     override fun disable() {
-        try { super.disable() } finally { source = null }
+        try { super.disable() } finally { source = null; converted(false) }
     }
 
     private fun adapt(formats: Array<Format>): Array<Format> = formats.map { compatibility.adaptedFormat(it) ?: it }.toTypedArray()
@@ -47,6 +49,7 @@ internal class DolbyVisionRenderer(renderer: Renderer, private val compatibility
             if (result == C.RESULT_FORMAT_READ) {
                 val format = holder.format ?: return result
                 val adapted = compatibility.adaptedFormat(format)
+                converted(false)
                 convert = adapted != null
                 if (adapted != null) holder.format = adapted
             } else if (result == C.RESULT_BUFFER_READ && convert && !buffer.isEndOfStream &&
@@ -65,6 +68,7 @@ internal class DolbyVisionRenderer(renderer: Renderer, private val compatibility
                 } catch (error: LinkageError) {
                     throw DolbyVisionSampleException("Dolby Vision native conversion unavailable", error)
                 } ?: throw DolbyVisionSampleException("Dolby Vision Profile 7 sample conversion failed")
+                if (readFlags and SampleStream.FLAG_PEEK == 0 && !input.contentEquals(output)) converted(true)
                 buffer.ensureSpaceForWrite(maxOf(0, output.size - sampleSize))
                 requireNotNull(buffer.data).apply { position(0); put(output) }
             }

@@ -482,10 +482,10 @@
     <string name="settings_clear_cache_subtitle">清理应用的使用缓存</string>
     <string name="settings_clear_cache_confirm_text">将清理图片与播放缓存，并连带清除 TMDB 海报缓存，下次浏览时重新获取。</string>
     <string name="settings_doh_subtitle">安全DNS</string>
-    <string name="settings_about">关于</string>
+    <string name="settings_about">关于 CatTV</string>
     <string name="settings_about_subtitle">查看详细信息</string>
     <string name="settings_about_version">版本 v%1$s</string>
-    <string name="settings_about_disclaimer">本软件只提供聚合展示功能，所有资源均来自互联网，软件不参与任何内置、制作、上传、储存、下载等内容，也不接受任何捐赠、打赏、付费等谋利行为，软件仅供开源学习参考，请于安装后24小时内删除。\n\n打包分发请保留出处\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
+    <string name="settings_about_disclaimer">1. 项目性质\n\nCatTV 是一款免费、开源的通用媒体播放器，旨在提供媒体解析、播放、界面展示及交互体验等技术功能，用于软件开发、技术交流与学习研究。\n\n2. 资源说明\n\n本软件不内置任何影视资源及第三方影视接口，不参与影视资源的制作、上传及分发，不提供付费内容破解服务。\n\n用户自行添加的第三方接口及媒体资源，应具有合法来源及相应授权。用户应遵守相关法律法规，不得利用本软件从事侵犯他人合法权益的活动。\n\n3. 开源说明\n\n本项目尊重原作者及第三方开发者的知识产权，相关开源代码遵循其对应的开源许可协议，并保留相应的版权及许可声明。\n\n4. 自愿赞赏\n\n本软件所有功能均免费开放，不设置付费会员、付费解锁或强制收费机制。\n\n本项目接受用户通过微信赞赏码进行自愿赞赏，赞赏仅用于支持软件开发、日常维护及技术研究，不与任何影视资源、第三方接口、会员权益或功能权限挂钩。\n\n无论是否赞赏，均不影响软件的正常使用。\n\n5. 知识产权保护\n\n本项目尊重并保护知识产权。如相关权利人发现本项目存在涉嫌侵权的内容，可通过项目官方渠道联系维护者，项目维护者将依法核实并及时处理。\n\n6. 使用责任\n\n用户应在法律法规允许的范围内使用本软件，并依法承担因自身违法使用行为产生的相应责任。项目维护者依法承担其应承担的责任。\n\n感谢您对 CatTV 开源项目的理解与支持。\n\nCatTV · 免费 · 开源 · 自愿赞赏\n\n服务说明\n\n本声明中的影视接口指提供影视播放源的接口。应用包含豆瓣、TMDB 等影视信息服务及弹幕服务，使用相关功能时可能连接第三方网站。\n\n开源出处 · AGPL-3.0\nFongMi/TV\n打包分发请保留出处\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
     <string name="settings_github">访问 GitHub 仓库</string>
     <string name="settings_github_subtitle">访问项目源代码仓库</string>
     <string name="settings_app_tagline">随心乐享，每一天</string>
@@ -604,7 +604,7 @@
     <string name="toast_local_missing_files_all_files">还有 %1$d 个同目录文件没搬过来,请选择该配置所在的文件夹(开启「所有文件访问」后可直接引用原目录,不必搬文件)</string>
     <string name="toast_storage_asked_by_spider">权限由爬虫模块申请</string>
     <string name="toast_local_tree_denied">没拿到该配置所在文件夹的授权,已取消导入(可再点一次重试)</string>
-    <string name="toast_local_tree_forbidden">该配置在系统不允许授权的目录里(存储根/下载/Android),请把它放进自建文件夹(如 手机存储/AVBox/)后再导入</string>
+    <string name="toast_local_tree_forbidden">该配置在系统不允许授权的目录里(存储根/下载/Android),请把它放进自建文件夹(如 手机存储/CatTV/)后再导入</string>
     <string name="toast_local_refs_missing">还有 %1$d 个同目录引用的文件没搬过来,该源可能不可用(可重新导入)</string>
     <string name="player_channel_mono">单声道</string>
     <string name="player_channel_stereo">立体声</string>
@@ -735,8 +735,8 @@
     <string name="settings_short_drama">短剧模式</string>
     <string name="settings_short_drama_hint">竖屏全屏隐藏控件，上滑下一集、下滑上一集，轻点显示操作</string>
     <string name="detail_episode_season_metadata">第%1$d季 · 第%2$d集</string>
-<string name="launcher_icon_title">桌面图标</string>
-<string-array name="launcher_icon_choices"><item>默认</item><item>蓝色</item><item>红色</item><item>白色</item></string-array>
+<string name="launcher_icon_title">应用图标</string>
+<string-array name="launcher_icon_choices"><item>默认</item><item>蓝色</item><item>红色</item><item>白色</item><item>手绘猫</item><item>闪光猫</item></string-array>
 <string name="media_badges_catalog_count">%1$d 个徽章 · %2$d 个分组</string>
 <string name="media_badges_all">全部徽章</string>
 <string name="card_show_title">显示标题</string>
@@ -784,7 +784,7 @@
     <string name="player_auto_kernel">自动（Media3 优先）</string>
     <string name="detail_poster_choose">选择海报</string>
     <string name="detail_poster_reset">恢复默认海报</string>
-    <string name="rating_display_settings">评分显示与排序</string>
+    <string name="rating_display_settings">评分图标</string>
     <string name="rating_platform_douban">豆瓣</string>
     <string name="rating_platform_audience">观众评分</string>
     <string name="rating_move_up">上移</string>
@@ -811,7 +811,8 @@
     <string name="home_dual_atmosphere">双层氛围背景</string>
     <string name="control_size_search">搜索按钮大小</string>
     <string name="control_size_search_icon">搜索图标大小</string>
-    <string name="hero_font_color">海报文字颜色</string>
+    <string name="hero_font_color">字体颜色</string>
     <string name="hero_font_white">白色</string>
     <string name="hero_font_black">黑色</string>
+    <string name="tab_brands">厂牌</string>
 </resources>

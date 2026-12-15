@@ -32,6 +32,9 @@ class EngineRenderersFactory(
     private val videoCodecObserver: VideoCodecObserver?,
 ) : DefaultRenderersFactory(context) {
 
+    @Volatile var convertedDovi = false
+        private set
+
     var audioRenderer: Renderer? = null
         private set
 
@@ -84,7 +87,7 @@ class EngineRenderersFactory(
         for (i in firstRendererIndex until out.size) {
             val outputRenderer = out[i]
             if (out[i] is MediaCodecVideoRenderer) {
-                out[i] = DolbyVisionRenderer(out[i], DolbyVisionCompatibility(context.applicationContext))
+                out[i] = DolbyVisionRenderer(out[i], DolbyVisionCompatibility(context.applicationContext)) { convertedDovi = it }
             }
             videoRendererIndices.add(i)
             videoRendererSink.add(outputRenderer)

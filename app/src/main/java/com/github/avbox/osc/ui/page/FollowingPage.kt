@@ -63,6 +63,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun FollowingPage(
+    onReturn: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val vm: FollowingViewModel = viewModel()
@@ -94,6 +95,7 @@ fun FollowingPage(
 
     AppTopBarScaffold(
         topBarStartInset = navStart,
+        navigationIcon = { androidx.compose.material3.TextButton(onClick=onReturn){Text("‹ 返回")} },
         titleContent = {
             Text(
                 text = stringResource(R.string.tab_following),

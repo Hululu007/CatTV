@@ -70,23 +70,7 @@ internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val labelModifier = if (badge.colors.isEmpty()) Modifier else Modifier
-                    .background(
-                        Brush.horizontalGradient(badge.colors),
-                        if (badge == RatingBadge.Trakt) CircleShape else RoundedCornerShape(4.dp),
-                    )
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                val sourceName = if (badge == RatingBadge.Douban) stringResource(R.string.detail_douban_rating) else null
-                Text(
-                    text = if (badge == RatingBadge.Douban) stringResource(R.string.detail_douban_short) else badge.label,
-                    color = badge.labelColor,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = if (badge.colors.isEmpty()) { if (compact) 11.sp else 13.sp } else { if (compact) 9.sp else 10.sp },
-                    lineHeight = 13.sp,
-                    letterSpacing = 0.sp,
-                    modifier = if (sourceName == null) labelModifier else labelModifier.semantics { contentDescription = sourceName },
-                )
+                RatingSymbol(badge.source, compact)
                 Text(
                     text = number,
                     color = numberColor,
@@ -98,4 +82,27 @@ internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color
             }
         }
     }
+}
+
+@Composable
+internal fun RatingSymbol(source: String, compact: Boolean = false) {
+    val badge = RatingBadge.entries.first { it.source == source }
+    val scale = com.github.avbox.osc.util.RatingDisplaySettings.percent / 100f
+    val labelModifier = if (badge.colors.isEmpty()) Modifier else Modifier
+        .background(
+            Brush.horizontalGradient(badge.colors),
+            if (badge == RatingBadge.Trakt) CircleShape else RoundedCornerShape((4 * scale).dp),
+        )
+        .padding(horizontal = (4 * scale).dp, vertical = scale.dp)
+    val sourceName = if (badge == RatingBadge.Douban) stringResource(R.string.detail_douban_rating) else null
+    Text(
+        text = if (badge == RatingBadge.Douban) stringResource(R.string.detail_douban_short) else badge.label,
+        color = badge.labelColor,
+        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.labelSmall,
+        fontSize = (if (badge.colors.isEmpty()) { if (compact) 11.sp else 13.sp } else { if (compact) 9.sp else 10.sp }) * scale,
+        lineHeight = 13.sp * scale,
+        letterSpacing = 0.sp,
+        modifier = if (sourceName == null) labelModifier else labelModifier.semantics { contentDescription = sourceName },
+    )
 }

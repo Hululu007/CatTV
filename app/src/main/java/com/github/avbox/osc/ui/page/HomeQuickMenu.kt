@@ -15,7 +15,11 @@ import com.github.avbox.osc.ui.HomePosterPreference
 import com.github.avbox.osc.ui.components.glassTopBarSurface
 
 @Composable
-internal fun HomeQuickMenu(expanded: Boolean, dismiss: () -> Unit, menuColors: ColorScheme) {
+internal fun HomeQuickMenu(expanded: Boolean, dismiss: () -> Unit, menuColors: ColorScheme,
+    lists: List<Pair<String,String>>, selected: String, choose: (String) -> Unit) {
+    val count by HomeSettings.heroCount.collectAsStateWithLifecycle()
+    val filter by HomeSettings.filterVisible.collectAsStateWithLifecycle()
+    val current = lists.firstOrNull { it.first == selected } ?: ("" to "推荐")
     var page by remember { mutableStateOf("") }
     LaunchedEffect(expanded) { if (!expanded) page = "" }
     val layout by HomeSettings.layoutFlow.collectAsStateWithLifecycle()
@@ -33,6 +37,14 @@ internal fun HomeQuickMenu(expanded: Boolean, dismiss: () -> Unit, menuColors: C
         tonalElevation = 0.dp, shadowElevation = 4.dp) {
         if (page.isNotEmpty()) DropdownMenuItem(text = { Text("‹ 返回") }, onClick = { page = "" })
         when (page) {
+            "轮播张数" -> HomeSettings.heroCounts.forEach { n ->
+                DropdownMenuItem(text = { Text("$n 张") }, trailingIcon = { if (count == n) Text("✓") },
+                    onClick = { HomeSettings.setHeroCount(n); page = "" })
+            }
+            "轮播列表" -> (listOf("" to "推荐") + lists).forEach { (id, name) ->
+                DropdownMenuItem(text = { Text(name, maxLines = 2) }, trailingIcon = { if (id == current.first) Text("✓") },
+                    onClick = { choose(id); page = "" })
+            }
             "海报样式" -> listOf(HomeSettings.HomeLayout.Horizontal to "沉浸", HomeSettings.HomeLayout.Vertical to "普通").forEach { (value, label) ->
                 DropdownMenuItem(text = { Text(label) }, trailingIcon = { if (layout == value) Text("✓") },
                     onClick = { HomeSettings.layout = value; page = "" })
@@ -51,6 +63,12 @@ internal fun HomeQuickMenu(expanded: Boolean, dismiss: () -> Unit, menuColors: C
                     onClick = { page = "海报样式" })
                 QuickToggle("轮播海报显示", homeHeroVisible(cards), HomeCardSettings::setHeroVisible)
                 QuickToggle("历史观看显示", history, HomeSettings::setHistoryVisible)
+                DropdownMenuItem(text = { Text("轮播张数") }, trailingIcon = { Text("$count 张 ›") },
+                    onClick = { page = "轮播张数" })
+                DropdownMenuItem(text = { Text("轮播列表") },
+                    trailingIcon = { Text(current.second, Modifier.widthIn(max = 128.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                    onClick = { page = "轮播列表" })
+                QuickToggle("筛选按钮", filter, HomeSettings::setFilterVisible)
                 DropdownMenuItem(text = { Text("海报排列数") },
                     trailingIcon = { Text(HomePosterPreference.label(HomePosterPreference.count) + " ›") },
                     onClick = { page = "海报排列数" })

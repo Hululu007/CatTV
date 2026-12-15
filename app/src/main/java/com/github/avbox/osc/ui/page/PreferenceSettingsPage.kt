@@ -224,7 +224,7 @@ internal fun PreferenceControls(section: Int) {
                     )
                 }
     }
-    if (section == 0 || section == -1) SettingsGroup(title = null) {
+    if (section == 3 || section == -1) SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.LAST) {
                     SettingsSliderRow(
                         title = stringResource(R.string.settings_search_threads),

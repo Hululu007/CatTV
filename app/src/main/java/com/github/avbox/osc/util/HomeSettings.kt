@@ -17,22 +17,41 @@ internal fun resolveHomeLayoutVertical(stored: String?, smallestWidthDp: Int): B
 }
 
 object HomeSettings {
+    val heroCounts = listOf(5, 7, 10)
+    private val countValue = MutableStateFlow(KV.get("hero_count", 5).takeIf { it in heroCounts } ?: 5)
+    val heroCount: StateFlow<Int> = countValue
+    fun setHeroCount(count: Int) {
+        if (count in heroCounts && KV.put("hero_count", count)) countValue.value = count
+    }
+
+    private val filterValue = MutableStateFlow(KV.get("home_filter_button", false))
+    val filterVisible: StateFlow<Boolean> = filterValue
+    fun setFilterVisible(enabled: Boolean) {
+        if (KV.put("home_filter_button", enabled)) filterValue.value = enabled
+    }
+
+    fun heroList(source: String) = KV.get("hero_list_$source", "")
+    fun setHeroList(source: String, id: String) = KV.put("hero_list_$source", id)
+
     private val historyValue = MutableStateFlow(KV.get("home_history_visible", true))
     val historyVisible: StateFlow<Boolean> = historyValue
     fun setHistoryVisible(enabled: Boolean) {
         if (KV.put("home_history_visible", enabled)) historyValue.value = enabled
     }
 
-    private val whiteTextValue = MutableStateFlow(KV.get("hero_white_text", true))
+    private val whiteTextValue = MutableStateFlow(KV.get("hero_white_text", KV.get("home_dual_atmosphere", true)))
     val whiteText: StateFlow<Boolean> = whiteTextValue
     fun setWhiteText(enabled: Boolean) {
         if (KV.put("hero_white_text", enabled)) whiteTextValue.value = enabled
     }
 
-    private val atmosphereValue = MutableStateFlow(KV.get("home_dual_atmosphere", false))
+    private val atmosphereValue = MutableStateFlow(KV.get("home_dual_atmosphere", true))
     val dualAtmosphere: StateFlow<Boolean> = atmosphereValue
     fun setDualAtmosphere(enabled: Boolean) {
-        if (KV.put("home_dual_atmosphere", enabled)) atmosphereValue.value = enabled
+        if (KV.put("home_dual_atmosphere", enabled)) {
+            atmosphereValue.value = enabled
+            setWhiteText(enabled)
+        }
     }
 
     private val logoValue = MutableStateFlow(KV.get("home_art_titles", true))

@@ -99,6 +99,16 @@
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity-alias>
 
+        <activity-alias android:name=".launcher.Sketch" android:targetActivity=".ui.MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@mipmap/launcher_sketch" android:roundIcon="@mipmap/launcher_sketch" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
+        <activity-alias android:name=".launcher.Glow" android:targetActivity=".ui.MainActivity"
+            android:enabled="false" android:exported="true" android:icon="@mipmap/launcher_glow" android:roundIcon="@mipmap/launcher_glow" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".ui.LivePlayActivity"
             android:supportsPictureInPicture="true"

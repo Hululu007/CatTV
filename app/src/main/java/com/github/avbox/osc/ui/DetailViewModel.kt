@@ -181,6 +181,23 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         return KV.get(legacyKey)
     }
 
+    internal suspend fun loadReviews(id: String, long: Boolean) =
+        com.github.avbox.osc.api.DoubanPublicRatings().reviews(id, long).orEmpty()
+
+    internal suspend fun reviewSubject(): String? {
+        val info = vodInfo ?: return null
+        val source = info.sourceKey ?: firstsourceKey
+        val title = info.name.orEmpty()
+        val bound = doubanBinding(source, info.id, title, info.year)
+        val isDouban = com.github.avbox.osc.sourcedata.SourceHelper.isDoubanSource(ApiConfig.get().getSource(source))
+        return DoubanRatings.parseBinding(bound.orEmpty())
+            ?: DoubanRatings.parseBinding(info.doubanId.orEmpty())
+            ?: DoubanRatings.parseBinding(info.id.orEmpty()).takeIf { isDouban }
+            ?: com.github.avbox.osc.api.DoubanPublicRatings().subjectId(
+                com.github.avbox.osc.api.DoubanRatingQuery(title, info.year, source, info.id,
+                    info.doubanId, info.doubanScore, bound, isDouban, info.en))
+    }
+
     fun refreshDoubanRating() {
         val info = vodInfo
         if (info == null) {

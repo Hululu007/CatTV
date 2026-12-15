@@ -15,7 +15,11 @@ internal class DoubanPublicRatings(
         }
     },
 ) {
-    suspend fun lookup(query: DoubanRatingQuery): Double? = safely {
+    suspend fun lookup(query: DoubanRatingQuery): Double? = verified(query)?.second
+
+    suspend fun subjectId(query: DoubanRatingQuery): String? = verified(query)?.first
+
+    private suspend fun verified(query: DoubanRatingQuery): Pair<String, Double?>? = safely {
         val text = request("https://movie.douban.com/j/subject_suggest", mapOf("q" to query.title))
         val candidates = JsonParser.parseString(text).asJsonArray.mapNotNull { element ->
             val item = element.asJsonObject
@@ -37,7 +41,14 @@ internal class DoubanPublicRatings(
             year = json.get("year")?.asString?.toIntOrNull() ?: 0
         }
         if (verified.id != candidate.id || DoubanRatingResolver.selectCandidate(query, listOf(verified)) == null) return@safely null
-        json.getAsJsonObject("rating")?.get("value")?.takeUnless { it.isJsonNull }?.asDouble.validRating()
+        candidate.id!! to json.getAsJsonObject("rating")?.get("value")?.takeUnless { it.isJsonNull }?.asDouble.validRating()
+    }
+
+    suspend fun reviews(id: String, long: Boolean) = safely {
+        require(id.matches(Regex("[0-9]+")))
+        val path = if (long) "reviews" else "interests"
+        val json = request("https://m.douban.com/rexxar/api/v2/movie/$id/$path", mapOf("count" to "10"))
+        parseReviews(json, long)
     }
 
     suspend fun score(id: String): Double? = safely {
@@ -46,12 +57,33 @@ internal class DoubanPublicRatings(
         json.getAsJsonObject("rating")?.get("value")?.takeUnless { it.isJsonNull }?.asDouble.validRating()
     }
 
-    private suspend fun safely(block: suspend () -> Double?): Double? = try {
+    private suspend fun <T> safely(block: suspend () -> T?): T? = try {
         withTimeoutOrNull(8000) { block() }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {
         com.github.avbox.osc.util.AppLog.e("DoubanPublicRatings", error)
         null
+    }
+}
+
+internal fun parseReviews(json: String, long: Boolean): List<com.github.avbox.osc.bean.DoubanReview> {
+    val key = if (long) "reviews" else "interests"
+    val data = JsonParser.parseString(json).asJsonObject.get(key)?.takeIf { it.isJsonArray } ?: return emptyList()
+    fun com.google.gson.JsonObject.field(name: String) = get(name)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+    return data.asJsonArray.take(10).mapNotNull { node ->
+        if (!node.isJsonObject) return@mapNotNull null
+        val item = node.asJsonObject
+        val content = item.field(if (long) "abstract" else "comment").trim()
+        if (content.isBlank()) return@mapNotNull null
+        val rating = item.get("rating")?.takeIf { it.isJsonObject }?.asJsonObject
+        val author = item.get("user")?.takeIf { it.isJsonObject }?.asJsonObject
+        val id = item.field("id").takeIf { it.matches(Regex("[0-9]+")) }
+        com.github.avbox.osc.bean.DoubanReview(
+            author?.field("name").orEmpty(), item.field("create_time").take(10),
+            item.field(if (long) "useful_count" else "vote_count"),
+            rating?.field("value")?.toDoubleOrNull()?.toInt()?.takeIf { it in 1..5 && rating.field("max") == "5" },
+            item.field("title"), content, if (long && id != null) "https://movie.douban.com/review/$id/" else null
+        )
     }
 }

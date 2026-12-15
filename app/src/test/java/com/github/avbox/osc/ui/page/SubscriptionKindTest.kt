@@ -9,6 +9,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class, manifest = Config.NONE, sdk = [35])
 class SubscriptionKindTest {
+    @Test fun localScriptWrappers() {
+        assertEquals(SubscriptionKind.PY, subscriptionKind("wrapper.json", """{"sites":[{"api":"./spider.py"}]}"""))
+        assertEquals(SubscriptionKind.JS, subscriptionKind("wrapper.json", """{"sites":[{"api":"./spider.js?rev=1"}]}"""))
+    }
+    @Test fun unrecognizedContentIsNotBox() {
+        assertEquals(SubscriptionKind.UNKNOWN, subscriptionKind("a.txt", "offline"))
+        assertEquals(SubscriptionKind.BOX, subscriptionKind("a.txt", """{"sites":[{"api":"csp_Demo"}]}"""))
+    }
     @Test fun classifySubscriptions() {
         assertEquals(SubscriptionKind.CAT, subscriptionKind("index.js.md5", "a".repeat(32)))
         assertEquals(SubscriptionKind.UNKNOWN, subscriptionKind("index.js.md5", ""))

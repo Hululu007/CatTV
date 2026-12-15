@@ -20,7 +20,8 @@ internal class DolbyVisionCompatibility(private val context: Context) {
 
     private fun resolve(format: Format): Format? {
         if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || format.drmInitData != null) return null
-        val codecParts = format.codecs?.split('.') ?: return null
+        val codecParts = format.codecs?.split(',')?.map { it.trim().lowercase() }
+            ?.singleOrNull { it.startsWith("dvhe.") || it.startsWith("dvh1.") }?.split('.') ?: return null
         if (codecParts.size != 3 || codecParts[0] !in setOf("dvhe", "dvh1") || codecParts[1].toIntOrNull() != 7) return null
         val level = codecParts[2].toIntOrNull()?.takeIf { it in 1..13 } ?: return null
         if (supportsNative(format) || !DolbyVisionRpu.available) return null

@@ -76,6 +76,12 @@ fun RecordsPage(
     val collectItems by collectVm.items.collectAsStateWithLifecycle()
 
     var mode by rememberSaveable { mutableStateOf(RecordsMode.History) }
+    var following by rememberSaveable { mutableStateOf(false) }
+    if (following) {
+        BackHandler { following = false }
+        FollowingPage({following=false},contentPadding)
+        return
+    }
     val historyEdit by historyVm.editMode.collectAsStateWithLifecycle()
     val historySelected by historyVm.selected.collectAsStateWithLifecycle()
     val collectEdit by collectVm.editMode.collectAsStateWithLifecycle()
@@ -142,6 +148,9 @@ fun RecordsPage(
             )
         },
         actions = {
+            if (!isHistory && !editing) androidx.compose.material3.TextButton(
+                onClick = { following = true }, modifier = Modifier.padding(start = navStart + 12.dp)
+            ) { Text("追剧管理  ›") }
             AnimatedContent(
                 targetState = editing && canEdit,
                 transitionSpec = {

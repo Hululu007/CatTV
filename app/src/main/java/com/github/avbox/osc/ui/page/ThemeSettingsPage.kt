@@ -4,6 +4,7 @@ package com.github.avbox.osc.ui.page
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +95,21 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
     var translucencyValue by remember(glassConfig.translucency) { mutableStateOf(glassConfig.translucency) }
 
     val listState = rememberScrollState()
+    var iconsOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val iconVm: LauncherIconViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val activeIcon by iconVm.selected.collectAsState()
+    if (iconsOpen) {
+        androidx.activity.compose.BackHandler { iconsOpen = false }
+        AppTopBarScaffold(
+            titleContent = { Text(stringResource(R.string.launcher_icon_title), style = MaterialTheme.typography.headlineSmall) },
+            navigationIcon = { TopBarActionBox(R.drawable.ic_arrow_left, stringResource(R.string.common_back), onClick = { iconsOpen = false }) },
+        ) { top, _ ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = top + 12.dp, bottom = 48.dp)) {
+                LauncherIconSettings()
+            }
+        }
+        return
+    }
 
     AppTopBarScaffold(
         titleContent = {
@@ -128,7 +144,14 @@ fun ThemeSettingsScreen(onNavigateBack: () -> Unit) {
                 }
             }
 
-            LauncherIconSettings()
+            SettingsCard(SettingsCardPosition.SINGLE) {
+                Row(Modifier.fillMaxWidth().clickable { iconsOpen = true }.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    IconArtwork(activeIcon, Modifier.size(42.dp))
+                    Text(stringResource(R.string.launcher_icon_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text("›", style = MaterialTheme.typography.headlineSmall)
+                }
+            }
             SettingsGroup(title = stringResource(R.string.theme_color)) {
                 ThemeCard(SettingsCardPosition.FIRST) {
                     CustomThemeSwitchRow(
@@ -607,27 +630,49 @@ private fun PresetSeedCard(
 }
 
 
+private val iconArt = listOf(R.drawable.launcher_choice_default, R.drawable.launcher_choice_blue,
+    R.drawable.launcher_choice_red, R.drawable.launcher_choice_white, R.drawable.launcher_choice_sketch,
+    R.drawable.launcher_choice_glow)
+
+@Composable
+private fun IconArtwork(index: Int, modifier: Modifier) {
+    Box(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(23))
+        .background(if (index == 5) Color.Black else Color.White)) {
+        androidx.compose.foundation.Image(painterResource(iconArt[index]), null, Modifier.fillMaxSize().graphicsLayer {
+            val zoom = when(index) { 4 -> 1.32f; 2 -> 1.05f; else -> 1f }
+            scaleX = zoom
+            scaleY = zoom
+        }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
+}
+
 @Composable
 internal fun LauncherIconSettings() {
     val vm: LauncherIconViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val selected by vm.selected.collectAsState()
     val labels = androidx.compose.ui.res.stringArrayResource(R.array.launcher_icon_choices)
-    val icons = listOf(R.drawable.launcher_choice_default, R.drawable.launcher_choice_blue, R.drawable.launcher_choice_red, R.drawable.launcher_choice_white)
-    SettingsGroup(title = stringResource(R.string.launcher_icon_title)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            icons.forEachIndexed { index, icon ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    androidx.compose.material3.IconButton(onClick = { vm.select(index) }, modifier = Modifier.size(64.dp)) {
-                        Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Image(painterResource(icon), labels[index], Modifier.size(56.dp).graphicsLayer {
-                                val factor = when (index) { 1, 3 -> 1.5f; 2 -> 1.05f; else -> 1f }
-                                scaleX = factor
-                                scaleY = factor
-                            })
+    val accent = MaterialTheme.colorScheme.primary
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 600.dp) 6 else 3
+        val side = ((maxWidth - 12.dp * (columns - 1)) / columns).coerceAtMost(118.dp)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            iconArt.indices.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                    row.forEach { index ->
+                        val checked = selected == index
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(23)
+                        Column(Modifier.width(side).clickable { vm.select(index) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(side).border(if (checked) 3.dp else 1.dp,
+                                if (checked) accent else MaterialTheme.colorScheme.outlineVariant, shape).padding(5.dp)) {
+                                IconArtwork(index, Modifier.fillMaxSize())
+                                if (checked) Icon(Icons.Filled.Check, null, Modifier.align(Alignment.BottomEnd)
+                                    .size(24.dp).background(accent, androidx.compose.foundation.shape.CircleShape).padding(4.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimary)
+                            }
+                            Text(labels[index], Modifier.padding(top = 6.dp), color = if (checked) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelLarge)
                         }
                     }
-                    Text(labels[index], style = MaterialTheme.typography.labelMedium)
-                    androidx.compose.material3.RadioButton(selected == index, onClick = { vm.select(index) })
                 }
             }
         }
@@ -656,16 +701,6 @@ internal fun HomeStyleControls() {
                     leadingIconRes = R.drawable.ic_layout_horizontal,
                     checked = atmosphere,
                     onCheckedChange = com.github.avbox.osc.util.HomeSettings::setDualAtmosphere,
-                )
-            }
-            val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
-            SettingsCard(SettingsCardPosition.SINGLE) {
-                com.github.avbox.osc.ui.components.SettingsOptionMenuRow(
-                    title = stringResource(R.string.hero_font_color),
-                    options = listOf(stringResource(R.string.hero_font_white), stringResource(R.string.hero_font_black)),
-                    valueText = stringResource(if (whiteText) R.string.hero_font_white else R.string.hero_font_black),
-                    selectedIndex = if (whiteText) 0 else 1,
-                    onSelect = { com.github.avbox.osc.util.HomeSettings.setWhiteText(it == 0) },
                 )
             }
             val artTitles by com.github.avbox.osc.util.HomeSettings.artTitles.collectAsState()
@@ -711,27 +746,6 @@ internal fun HomeStyleControls() {
             }
 
             SettingsGroup(title = stringResource(R.string.rating_display_settings)) {
-                val ratingSettings = com.github.avbox.osc.util.RatingDisplaySettings
-                for ((index, platform) in ratingSettings.order.withIndex()) {
-                    SettingsCard(SettingsCardPosition.SINGLE) {
-                        SettingsSwitchRow(
-                            title = when (platform) {
-                                "imdb" -> "IMDb"
-                                "tmdb" -> "TMDB"
-                                "douban" -> stringResource(R.string.rating_platform_douban)
-                                "trakt" -> "Trakt"
-                                "tomatoes" -> "Rotten Tomatoes"
-                                "popcorn" -> stringResource(R.string.rating_platform_audience)
-                                else -> "Metacritic"
-                            },
-                            leadingIconRes = R.drawable.ic_card_source,
-                            checked = ratingSettings.visible(platform),
-                            onCheckedChange = { ratingSettings.setVisible(platform, it) },
-                        )
-                        if (index > 0) androidx.compose.material3.TextButton(onClick = { ratingSettings.moveUp(platform) }) {
-                            Text(stringResource(R.string.rating_move_up))
-                        }
-                    }
-                }
+                SettingsCard(SettingsCardPosition.SINGLE) { RatingIconControls() }
             }
 }

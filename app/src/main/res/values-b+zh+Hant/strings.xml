@@ -481,7 +481,6 @@
     <string name="settings_about">關於</string>
     <string name="settings_about_subtitle">檢視詳細資訊</string>
     <string name="settings_about_version">版本 v%1$s</string>
-    <string name="settings_about_disclaimer">本軟體僅提供聚合展示功能，所有資源均來自網際網路，軟體不參與任何內建、製作、上傳、儲存、下載等內容，也不接受任何捐贈、打賞、付費等謀利行為，軟體僅供開源學習參考，請於安裝後24小時內刪除。\n\n打包分發請保留出處\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
     <string name="settings_github">造訪 GitHub 儲存庫</string>
     <string name="settings_github_subtitle">造訪專案原始碼儲存庫</string>
     <string name="settings_app_tagline">隨心樂享，每一天</string>
@@ -731,8 +730,8 @@
     <string name="settings_short_drama">短剧模式</string>
     <string name="settings_short_drama_hint">竖屏全屏隐藏控件，上滑下一集、下滑上一集，轻点显示操作</string>
     <string name="detail_episode_season_metadata">第%1$d季 · 第%2$d集</string>
-<string name="launcher_icon_title">桌面图标</string>
-<string-array name="launcher_icon_choices"><item>默认</item><item>蓝色</item><item>红色</item><item>白色</item></string-array>
+<string name="launcher_icon_title">应用图标</string>
+<string-array name="launcher_icon_choices"><item>默认</item><item>蓝色</item><item>红色</item><item>白色</item><item>手绘猫</item><item>闪光猫</item></string-array>
 <string name="media_badges_catalog_count">%1$d 个徽章 · %2$d 个分组</string>
 <string name="media_badges_all">全部徽章</string>
 <string name="card_show_title">显示标题</string>

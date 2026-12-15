@@ -120,8 +120,23 @@ internal fun rememberHeroPager(count: Int): androidx.compose.foundation.pager.Pa
     )
 }
 
+// Keep the active recommendation set alive across lazy item disposal on tablets.
+internal class HeroSession {
+    val artwork = androidx.compose.runtime.mutableStateMapOf<Movie.Video, Pair<String, String>>()
+    val captions = mutableMapOf<Movie.Video, Caption>()
+    class Caption {
+        var ratings by mutableStateOf(emptyMap<String, Double>())
+        var certs by mutableStateOf<com.github.avbox.osc.bean.TmdbDetail?>(null)
+        var douban by mutableStateOf<Double?>(null)
+        var overview by mutableStateOf("")
+        var loaded = false
+        var doubanLoaded = false
+    }
+}
+
 @Composable
-fun HeroSpotlight(
+internal fun HeroSpotlight(
+    session: HeroSession?,
     pagerState: androidx.compose.foundation.pager.PagerState,
     videos: List<Movie.Video>,
     backdropColor: Color,
@@ -163,18 +178,25 @@ fun HeroSpotlight(
     var pendingPic by remember { mutableStateOf<String?>(null) }
     val settledPage = pagerState.settledPage
     val settledVideo = videos[settledPage % count]
-    var fetchedRatings by remember(settledVideo) { mutableStateOf(emptyMap<String, Double>()) }
-    var fetchedCerts by remember(settledVideo) { mutableStateOf<com.github.avbox.osc.bean.TmdbDetail?>(null) }
-    LaunchedEffect(settledVideo) {
-        loadRatings(settledVideo) { ratings, certs ->
-            fetchedRatings = ratings
-            fetchedCerts = certs
+    val caption = remember(session, settledVideo) {
+        session?.captions?.getOrPut(settledVideo) { HeroSession.Caption() } ?: HeroSession.Caption()
+    }
+    val fetchedRatings = caption.ratings
+    val fetchedCerts = caption.certs
+    val fetchedDouban = caption.douban
+    LaunchedEffect(caption) {
+        if (!caption.loaded) {
+            loadRatings(settledVideo) { ratings, certs ->
+                caption.ratings = ratings
+                caption.certs = certs
+            }
+            caption.loaded = caption.certs != null
         }
     }
-    var fetchedDouban by remember(settledVideo) { mutableStateOf<Double?>(null) }
-    LaunchedEffect(settledVideo) {
-        if (settledVideo.doubanScore == null) {
-            fetchedDouban = loadDoubanRating(settledVideo)
+    LaunchedEffect(caption) {
+        if (!caption.doubanLoaded && settledVideo.doubanScore == null) {
+            caption.douban = loadDoubanRating(settledVideo)
+            caption.doubanLoaded = caption.douban != null
         }
     }
     val artTitles by com.github.avbox.osc.util.HomeSettings.artTitles.collectAsState()
@@ -184,7 +206,7 @@ fun HeroSpotlight(
         LocalConfiguration.current.screenWidthDp.dp.roundToPx().coerceIn(640, 1920)
     } else 480
     val imageHeight = if (tablet) imageWidth * 9 / 16 else 720
-    val artworkCache = remember(videos, artTitles, tablet) { androidx.compose.runtime.mutableStateMapOf<Movie.Video, Pair<String, String>>() }
+    val artworkCache = session?.artwork ?: remember(videos, artTitles, tablet) { androidx.compose.runtime.mutableStateMapOf<Movie.Video, Pair<String, String>>() }
     val heroArtwork = artworkCache[settledVideo]?.first.orEmpty()
     val imageContextForArtwork = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(settledVideo, artTitles, tablet) {
@@ -197,7 +219,7 @@ fun HeroSpotlight(
                 if (result !is coil3.request.SuccessResult) return@LaunchedEffect
             }
             snapshotFlow { pagerState.isScrollInProgress }.first { !it }
-            artworkCache[settledVideo] = artwork to logo
+            if (!artworkCache.containsKey(settledVideo)) artworkCache[settledVideo] = artwork to logo
         }
     }
     val imageContext = androidx.compose.ui.platform.LocalContext.current
@@ -218,7 +240,7 @@ fun HeroSpotlight(
                         .size(imageWidth, imageHeight).build()) is coil3.request.SuccessResult
                 if (ready) {
                     snapshotFlow { pagerState.isScrollInProgress }.first { !it }
-                    artworkCache[next] = artwork to logo
+                    if (!artworkCache.containsKey(next)) artworkCache[next] = artwork to logo
                 }
             }
             if (artTitles) artworkCache[next]?.second?.takeIf { it.isNotEmpty() }?.let {
@@ -385,16 +407,19 @@ fun HeroSpotlight(
                 artworkCache[video]?.second.orEmpty(),
             )
             if (immersive || split) {
-                var overview by remember(video) { mutableStateOf("") }
+                val info = remember(session, video) {
+                    session?.captions?.getOrPut(video) { HeroSession.Caption() } ?: HeroSession.Caption()
+                }
+                val overview = info.overview
                 LaunchedEffect(video, fetchedRatings, artworkCache[video]) {
-                    if (overview.isEmpty()) overview = withContext(Dispatchers.IO) { cachedOverview(video) }
+                    if (overview.isEmpty()) info.overview = withContext(Dispatchers.IO) { cachedOverview(video) }
                 }
                 val white by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
                 val summary = overview.ifBlank { if (split) video.des.orEmpty().trim() else "" }
                 if (summary.isNotBlank()) {
                     Text(
                         text = summary,
-                        color = if (split || white) Color.White else Color.Black,
+                        color = if (white) Color.White else Color.Black,
                         fontSize = if (split) 13.sp else 12.sp,
                         lineHeight = if (split) 20.sp else 17.sp,
                         maxLines = 2,
@@ -420,7 +445,7 @@ fun HeroSpotlight(
 private fun HeroSpotlightCaption(video: Movie.Video, certifications: com.github.avbox.osc.bean.TmdbDetail?, fetchedRatings: Map<String, Double>, fetchedDouban: Double?, logo: String) {
     val whiteText by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
     val split = com.github.avbox.osc.ui.adaptive().split
-    val captionColor = if (split || whiteText) Color.White else Color.Black
+    val captionColor = if (whiteText) Color.White else Color.Black
     var logoFailed by remember(logo) { mutableStateOf(false) }
     var logoReady by remember(logo) { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box(contentAlignment = if (split) Alignment.CenterStart else Alignment.Center, modifier = Modifier.fillMaxWidth()) {

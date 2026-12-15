@@ -11,6 +11,11 @@ class DoubanPublicRatingsTest {
         else """{"id":"12345","title":"$detailTitle","year":"$year","rating":{"value":$rating}}"""
     }
 
+    @Test fun reviewsRequireMatchingYearAndTitleEvenWithoutRating() = runBlocking {
+        assertEquals("12345", provider(rating = "null").subjectId(query))
+        assertNull(provider(year = 1990).subjectId(query))
+        assertNull(provider(detailTitle = "另外一部").subjectId(query))
+    }
     @Test fun genericSiteGetsIndependentRealRating() = runBlocking {
         assertEquals(8.2, provider().lookup(query))
     }

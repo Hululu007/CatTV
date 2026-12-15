@@ -478,10 +478,9 @@
     <string name="settings_clear_cache_subtitle">Clear the app usage cache</string>
     <string name="settings_clear_cache_confirm_text">Clears image and playback caches, including the TMDB poster cache. Posters are re-fetched as you browse.</string>
     <string name="settings_doh_subtitle">Secure DNS</string>
-    <string name="settings_about">About</string>
+    <string name="settings_about">About CatTV</string>
     <string name="settings_about_subtitle">View details</string>
     <string name="settings_about_version">Version v%1$s</string>
-    <string name="settings_about_disclaimer">This app only aggregates and displays content from the internet. It does not host, create, upload, store, or download any content, and accepts no donations, tips, or payments. It is provided for open-source learning purposes only; please uninstall it within 24 hours of installation.\n\nKeep the credits when redistributing\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
     <string name="settings_github">Visit GitHub Repository</string>
     <string name="settings_github_subtitle">Open the project source repository</string>
     <string name="settings_app_tagline">Enjoy every moment, every day</string>
@@ -732,7 +731,7 @@
     <string name="settings_short_drama_hint">Portrait fullscreen: swipe up/down to change episodes; tap to show controls.</string>
     <string name="detail_episode_season_metadata">Season %1$d · Episode %2$d</string>
 <string name="launcher_icon_title">App icon</string>
-<string-array name="launcher_icon_choices"><item>Default</item><item>Blue</item><item>Red</item><item>White</item></string-array>
+<string-array name="launcher_icon_choices"><item>Default</item><item>Blue</item><item>Red</item><item>White</item><item>Sketch</item><item>Glow</item></string-array>
 <string name="media_badges_catalog_count">%1$d badges · %2$d groups</string>
 <string name="media_badges_all">All badges</string>
 <string name="card_show_title">Show title</string>

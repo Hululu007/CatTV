@@ -591,6 +591,20 @@ object TmdbApi {
     private fun JsonObject.arrayOrNull(key: String) =
         get(key)?.takeIf { it.isJsonArray }?.asJsonArray
 
+    internal suspend fun brandPage(key:String, base:String, type:String, field:String, ids:List<Int>, page:Int, order:String, year:Int):String {
+        require(type in listOf("movie","tv") && field in listOf("with_companies","with_networks"))
+        val response=Http.getRaw(apiBaseUrl(base)+"/$API_PATH/discover/$type",authInit(key) {
+            params(field,ids.joinToString("|"))
+            params("language","zh-CN")
+            params("include_adult","false")
+            params("page",page.toString())
+            params("sort_by",order+".desc")
+            if(year>0)params(if(type=="movie")"primary_release_year" else "first_air_date_year",year.toString())
+        })
+        check(response.code in 200..299)
+        return String(response.body,Charsets.UTF_8)
+    }
+
     private fun authInit(apiKey: String, extra: HttpRequest.() -> Unit = {}): HttpRequest.() -> Unit = {
         if (isBearerKey(apiKey)) {
             headers("Authorization", BEARER_PREFIX + apiKey)

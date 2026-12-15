@@ -216,6 +216,12 @@ internal fun DetailContent(
             }
         }
 
+        if (!info.name.isNullOrBlank()) item(key = "douban_reviews") {
+            androidx.compose.runtime.key(info.sourceKey, info.id, info.name, info.year) {
+                DoubanReviewLinks(vm, info.name.orEmpty())
+            }
+        }
+
     }
 
     if (followScheduleOpen) {

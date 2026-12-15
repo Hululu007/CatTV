@@ -133,13 +133,32 @@ class PlayerEngine(
     private var pictureHdrSource = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val stallGuard = VideoStallGuard()
     private val firstFrameWatchdog = FirstFrameWatchdog()
     private var firstFrameHandler: Handler? = null
     private val firstFrameCheck = object : Runnable {
         override fun run() {
             val exo = internalPlayer ?: return
             val format = exo.videoFormat ?: getSelectedVideoFormat()
-            if (!firstFrameWatchdog.awaitingFrame || !exo.isPlaying ||
+            if (!firstFrameWatchdog.awaitingFrame) {
+                val counters = exo.videoDecoderCounters
+                if (!exo.isPlaying || counters == null || !outputSurfacePresent ||
+                    videoOutputInvalid || videoRenderersDisabled || format == null) {
+                    stallGuard.reset()
+                    return
+                }
+                counters.ensureUpdated()
+                if (stallGuard.sample(android.os.SystemClock.elapsedRealtime(), exo.currentPosition,
+                        counters.renderedOutputBufferCount, counters.queuedInputBufferCount)) {
+                    AppLog.e("video-stall decoder=$videoDecoderName mime=${format.sampleMimeType} rendered=${counters.renderedOutputBufferCount} queued=${counters.queuedInputBufferCount}")
+                    exo.pause()
+                    handlePlayerError(PlaybackException("Video output stalled", VideoStallException(), PlaybackException.ERROR_CODE_DECODING_FAILED))
+                    return
+                }
+                firstFrameHandler?.postDelayed(this, 1000)
+                return
+            }
+            if (!exo.isPlaying ||
                 format?.sampleMimeType?.startsWith("video/") != true ||
                 !outputSurfacePresent || videoOutputInvalid || videoRenderersDisabled) {
                 firstFrameWatchdog.resetWindow()
@@ -164,7 +183,8 @@ class PlayerEngine(
     }
     private fun scheduleFirstFrameCheck() {
         firstFrameHandler?.removeCallbacks(firstFrameCheck)
-        if (internalPlayer?.isPlaying == true && firstFrameWatchdog.awaitingFrame) {
+        stallGuard.reset()
+        if (internalPlayer?.isPlaying == true) {
             firstFrameHandler?.postDelayed(firstFrameCheck, 1000)
         } else firstFrameWatchdog.resetWindow()
     }
@@ -212,7 +232,9 @@ class PlayerEngine(
     private var lastErrorTenBitValue = false
 
     @Volatile
-    private var droppedFramesTotal = 0L
+    var activeAudioDecoder: String? = null
+        private set
+    @Volatile private var droppedFramesTotal = 0L
 
     @Volatile
     private var rebufferCountTotal = 0
@@ -302,7 +324,7 @@ class PlayerEngine(
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
             firstFrameWatchdog.rendered()
-            firstFrameHandler?.removeCallbacks(firstFrameCheck)
+            scheduleFirstFrameCheck()
             AppLog.i("echo-player-first-frame: renderTimeMs=$renderTimeMs")
         }
 
@@ -311,8 +333,13 @@ class PlayerEngine(
         }
 
         override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+            activeAudioDecoder = decoderName
             AppLog.i("echo-player-audio-decoder: name=$decoderName initializationMs=$initializationDurationMs")
         }
+        override fun onAudioDecoderReleased(eventTime: AnalyticsListener.EventTime, decoderName: String) {
+            if (activeAudioDecoder == decoderName) activeAudioDecoder = null
+        }
+
         override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
             droppedFramesTotal += droppedFrames
         }
@@ -462,6 +489,7 @@ class PlayerEngine(
 
     private fun resetPlaybackStats() {
         droppedFramesTotal = 0
+        activeAudioDecoder = null
         rebufferCountTotal = 0
         playbackStarted = false
         renderedFrameCount.set(0)
@@ -532,6 +560,7 @@ class PlayerEngine(
     }
 
     fun seekTo(positionMs: Long) {
+        stallGuard.reset()
         val exo = internalPlayer ?: return
         val action = isoSeekAction(
             isoSession,
@@ -827,6 +856,8 @@ class PlayerEngine(
         )
     }
 
+    val convertedDovi: Boolean get() = audioRenderersFactory?.convertedDovi == true
+
     val videoDecoderName: String
         get() = config.videoCodecObserver?.codecInfo?.decoderName.orEmpty()
 
@@ -1067,12 +1098,14 @@ class PlayerEngine(
         val codeName = error.errorCodeName
         lastErrorKindValue = classifyPlaybackError(error)
         lastErrorTrackKindValue = classifyTrackKind(error)
-        lastErrorFormatIdValue = (error as? ExoPlaybackException)?.rendererFormat?.id
+        val failedFormat = (error as? ExoPlaybackException)?.rendererFormat
+            ?: if (lastErrorTrackKindValue == ERROR_TRACK_VIDEO) internalPlayer?.videoFormat else null
+        lastErrorFormatIdValue = failedFormat?.id
         lastErrorCodeNameValue = codeName
         lastErrorHttpStatusValue = RetryPolicy.httpStatusForTip(error, SourcePolicy.isLocalProxyUrl(currentPlayPath))
         lastErrorExceedsDecodeCapabilityValue = exceedsDecodeCapability(codeName, error.message)
-        lastErrorTenBitValue = isTenBitFormat((error as? ExoPlaybackException)?.rendererFormat?.colorInfo)
-        AppLog.e("Tvbox-runtime", "echo-Exo player error: $currentPlayPath", error)
+        lastErrorTenBitValue = isTenBitFormat(failedFormat?.colorInfo)
+        AppLog.e("echo-Exo player error: code=$codeName decoder=$videoDecoderName mime=${failedFormat?.sampleMimeType}")
         val sb = StringBuilder("echo-exo-player-error: code=").append(codeName).append(", msg=").append(error.message)
         var cause = error.cause
         var i = 0
@@ -1157,7 +1190,7 @@ class PlayerEngine(
             if (hasDolbyConversionFailure(error)) ERROR_KIND_DECODE else classifyError(error.errorCodeName)
 
         private fun hasDolbyConversionFailure(error: Throwable): Boolean =
-            generateSequence(error) { it.cause }.take(8).any { it is DolbyVisionSampleException || it is FirstFrameTimeoutException }
+            generateSequence(error) { it.cause }.take(8).any { it is DolbyVisionSampleException || it is FirstFrameTimeoutException || it is VideoStallException }
 
         @JvmStatic
         fun classifyTrackKind(mimeType: String?): Int = when {

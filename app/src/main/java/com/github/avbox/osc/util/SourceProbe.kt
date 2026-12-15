@@ -24,7 +24,7 @@ object SourceProbe {
         val json = JSONObject(KV.get(KEY, "{}"))
         json.keys().asSequence().mapNotNull { key ->
             val item = json.optJSONObject(key) ?: return@mapNotNull null
-            key to SourceProbeResult(item.optLong("ms"), item.optInt("count"), item.optBoolean("ok"), item.optLong("time"))
+            key to SourceProbeResult(item.optLong("ms"), item.optInt("count"), item.optBoolean("ok"), item.optLong("time"), item.optString("kind"))
         }.toMap()
     } catch (e: Exception) {
         AppLog.e("SourceProbe", e)
@@ -35,12 +35,12 @@ object SourceProbe {
         val json = JSONObject()
         values.entries.sortedByDescending { it.value.measuredAt }.take(100).forEach { (url, value) ->
             json.put(url, JSONObject().put("ms", value.latencyMs).put("count", value.siteCount)
-                .put("ok", value.success).put("time", value.measuredAt))
+                .put("ok", value.success).put("time", value.measuredAt).put("kind", value.kind))
         }
         KV.put(KEY, json.toString())
     }
 
-    suspend fun probe(url: String, decode: (String) -> String = { it }): SourceProbeResult = withContext(Dispatchers.IO) {
+    suspend fun probe(url: String, classify: (String) -> String = { "" }, decode: (String) -> String = { it }): SourceProbeResult = withContext(Dispatchers.IO) {
         val started = System.nanoTime()
         try {
             val request = com.github.avbox.osc.net.sourceRequest(url.substringBefore(";pk;"))
@@ -60,8 +60,10 @@ object SourceProbe {
                 require(it.isSuccessful) { "Config HTTP ${it.code}" }
                 val text = it.peekBody(MAX_BYTES + 1).string()
                 require(text.toByteArray().size <= MAX_BYTES) { "Config exceeds probe limit" }
-                val count = if (com.github.avbox.osc.runtime.node.NodeSourceRuntime.isChecksumSource(url, text)) -1 else countSites(decode(text))
-                SourceProbeResult((System.nanoTime() - started) / 1000000, count, true, System.currentTimeMillis())
+                val checksum = com.github.avbox.osc.runtime.node.NodeSourceRuntime.isChecksumSource(url, text)
+                val body = if (checksum) text else decode(text)
+                val count = if (checksum) -1 else countSites(body)
+                SourceProbeResult((System.nanoTime() - started) / 1000000, count, true, System.currentTimeMillis(), classify(body))
             }
         } catch (e: CancellationException) {
             throw e

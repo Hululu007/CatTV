@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal class LauncherIconViewModel(application: Application) : AndroidViewModel(application) {
     private val iconApplication = application
-    private val names = listOf("Default", "Blue", "Red", "White")
+    private val names = listOf("Default", "Blue", "Red", "White", "Sketch", "Glow")
     private val manager = application.packageManager
     private fun component(index: Int) = ComponentName(iconApplication.packageName, "com.github.avbox.osc.launcher." + names[index])
     private val mutableSelected = MutableStateFlow(names.indices.firstOrNull {
@@ -19,6 +19,7 @@ internal class LauncherIconViewModel(application: Application) : AndroidViewMode
 
     fun select(index: Int) {
         require(index in names.indices)
+        if (index == mutableSelected.value) return
         manager.setComponentEnabledSetting(component(index), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         names.indices.filter { it != index }.forEach {
             manager.setComponentEnabledSetting(component(it), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)

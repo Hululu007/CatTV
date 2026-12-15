@@ -15,11 +15,18 @@ object RatingDisplaySettings {
         val next = if (visible) hidden - platform else hidden + platform
         if (KV.put("rating_display_hidden", next.joinToString(","))) hidden = next
     }
-    fun moveUp(platform: String) {
+    var percent by mutableStateOf(KV.get("rating_icon_percent", 100).coerceIn(80, 140))
+        private set
+
+    fun setSize(value: Int) {
+        val next = value.coerceIn(80, 140)
+        if (next != percent && KV.put("rating_icon_percent", next)) percent = next
+    }
+
+    fun move(platform: String, target: Int) {
         val next = order.toMutableList()
-        val index = next.indexOf(platform)
-        if (index <= 0) return
-        java.util.Collections.swap(next, index, index - 1)
+        if (target !in next.indices || next[target] == platform || !next.remove(platform)) return
+        next.add(target, platform)
         if (KV.put("rating_display_order", next.joinToString(","))) savedOrder = next
     }
 }

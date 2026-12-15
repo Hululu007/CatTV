@@ -53,13 +53,13 @@ class KVKeySpec : KVDecoder.TypeRegistry {
             register(KVKeys.MEDIA_BADGES + "_enabled", true)
             register(KVKeys.MEDIA_BADGES + "_player", true)
             register(KVKeys.MEDIA_BADGES + "_controls", true)
-            listOf("control_size_top", "control_size_clover", "control_size_nav_height", "control_size_nav_icon", "control_size_search", "control_size_search_icon").forEach { register(it, 100) }
+            listOf("control_size_top", "control_size_clover", "control_size_nav_height", "control_size_nav_icon", "control_size_search", "control_size_search_icon").forEach { register(it, DEFAULT_CONTROL_SIZE) }
             register(KVKeys.MEDIA_BADGES + "_cards", true)
             register(KVKeys.MEDIA_BADGES + "_hide_partial", true)
             register("home_card_layouts_v1", "")
             register("home_art_titles", true)
             register("hero_white_text", true)
-            register("home_dual_atmosphere", false)
+            register("home_dual_atmosphere", true)
             register("rating_display_hidden", "")
             register("rating_display_order", "")
             register("background_playback", false)
@@ -212,3 +212,5 @@ class KVKeySpec : KVDecoder.TypeRegistry {
         }
     }
 }
+
+internal const val DEFAULT_CONTROL_SIZE = 75

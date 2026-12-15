@@ -133,8 +133,9 @@ class CardPickerPresentationTest {
     }
 
     @Test fun cloverControlHasCircularButtonDimensions() {
-        compose.setContent { MaterialTheme { CloverRoundControl({}, Modifier.testTag("clover"), Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)) } }
-        compose.onNodeWithTag("clover").assertWidthIsEqualTo(56.dp).assertHeightIsEqualTo(56.dp)
+        compose.setContent { MaterialTheme { CloverRoundControl({}, Modifier.testTag("clover"), Modifier.testTag("clover-face").background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)) } }
+        compose.onNodeWithTag("clover").assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        compose.onNodeWithTag("clover-face", useUnmergedTree = true).assertWidthIsEqualTo(42.dp).assertHeightIsEqualTo(42.dp)
         System.getenv("CATTV_UI_SCREENSHOT_DIR")?.let { directory ->
             File(File(directory).also { it.mkdirs() }, "clover-round-button.png").outputStream().use {
                 compose.onNodeWithTag("clover").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)

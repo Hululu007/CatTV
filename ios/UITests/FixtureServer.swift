@@ -76,7 +76,15 @@ final class FixtureServer: @unchecked Sendable {
                 send(connection, data: try JSONSerialization.data(withJSONObject: config), mime: "application/json", headOnly: method == "HEAD")
             case "/api":
                 let item: [String: Any] = ["vod_id": "fixture-1", "vod_name": "CI Fixture Video", "vod_pic": baseURL + "/poster.png", "vod_remarks": "CI generated test media", "vod_year": 2026, "vod_content": "<p>CI-only generated media. Not bundled in the app.</p>", "vod_play_from": "Fixture Line", "vod_play_url": "Episode 1$fixture-video"]
-                let response: [String: Any] = ["class": [["type_id": 1, "type_name": "Fixture"]], "list": [item], "page": 1, "pagecount": 1]
+                let isDetail = URLComponents(string: String(parts[1]))?.queryItems?.contains(where: { $0.name == "ids" }) == true
+                let items = isDetail ? [item] : (1...36).map { index in
+                    var entry = item
+                    entry["vod_id"] = "fixture-\(index)"
+                    entry["vod_name"] = "CI Fixture Video \(index)"
+                    entry["vod_remarks"] = index.isMultiple(of: 2) ? "评分：8.6" : "更新至第 12 集"
+                    return entry
+                }
+                let response: [String: Any] = ["class": [["type_id": 1, "type_name": "Fixture"]], "list": items, "page": 1, "pagecount": 1]
                 send(connection, data: try JSONSerialization.data(withJSONObject: response), mime: "application/json", headOnly: method == "HEAD")
             case "/parser":
                 let html = "<html><body><video muted autoplay playsinline src=\"\(baseURL)/test.mp4\"></video></body></html>"

@@ -60,7 +60,7 @@ struct HomeCategoryStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
             .padding(.horizontal, 16)
             .frame(height: 52)
             .overlay(alignment: .bottom) {

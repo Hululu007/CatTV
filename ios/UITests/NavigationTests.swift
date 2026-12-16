@@ -54,6 +54,12 @@ final class NavigationTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(video.frame.minX, app.frame.minX)
         XCTAssertLessThanOrEqual(video.frame.maxX, app.frame.maxX)
         XCTAssertLessThan(video.frame.width, app.frame.width / 2)
+        let scrollStart = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+        let scrollEnd = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
+        scrollStart.press(forDuration: 0.1, thenDragTo: scrollEnd)
+        capture(app, name: "catalog-glass-over-scrolled-posters")
+        for _ in 0..<6 where !video.isHittable { app.swipeDown() }
+        XCTAssertTrue(video.isHittable)
         video.tap()
         let episode = app.buttons["episode-0"]
         XCTAssertTrue(episode.waitForExistence(timeout: 15))

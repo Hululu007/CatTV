@@ -50,6 +50,18 @@ final class PlaybackModel: ObservableObject {
         guard !isLive, let source, let video else { return nil }
         return "CatTV.speed." + LibraryIdentity.video(source: source, videoID: video.id)
     }
+    private weak var acceleratedItem: AVPlayerItem?
+    func setTemporarySpeed(_ active: Bool) {
+        if active {
+            guard !isLive, player.rate > 0, let item = player.currentItem else { return }
+            acceleratedItem = item
+            player.rate = max(2, selectedSpeed)
+        } else {
+            defer { acceleratedItem = nil }
+            guard let acceleratedItem, acceleratedItem === player.currentItem, player.rate > 0 else { return }
+            player.rate = selectedSpeed
+        }
+    }
     func selectSpeed(_ speed: Float) {
         guard let speedKey, Self.speeds.contains(speed) else { return }
         let playing = player.timeControlStatus != .paused

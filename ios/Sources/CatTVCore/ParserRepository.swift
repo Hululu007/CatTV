@@ -48,17 +48,29 @@ public actor ParserRepository {
         guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { throw SourceError.invalidURL }
         if address == input && !["m3u8", "mp4", "m4a", "mp3", "mov", "mkv", "flv"].contains(url.pathExtension.lowercased()) { throw SourceError.invalidConfiguration("解析器原样返回了非媒体页面") }
         var merged = headers
-        for key in ["header", "headers"] {
-            if let values = root[key] as? [String: Any] {
-                for (name, value) in values {
-                    if let text = value as? String, HeaderPolicy.isSendable(name: name, value: text) { merged[name] = text }
+        func put(_ name: String, _ value: Any) {
+            guard let text = value as? String, HeaderPolicy.isSendable(name: name, value: text) else { return }
+            let previous = merged.keys.filter { $0.caseInsensitiveCompare(name) == .orderedSame }
+            for key in previous { merged.removeValue(forKey: key) }
+            merged[name] = text
+        }
+        let layers = (root["data"] as? [String: Any]).map { [root, $0] } ?? [root]
+        for layer in layers {
+            for key in ["header", "headers"] {
+                if let values = layer[key] as? [String: Any] {
+                    for (name, value) in values { put(name, value) }
+                }
+            }
+            for (name, value) in layer {
+                switch name.lowercased() {
+                case "user-agent": put("User-Agent", value)
+                case "referer": put("Referer", value)
+                default: break
                 }
             }
         }
-        for (key, canonical) in [("user-agent", "User-Agent"), ("referer", "Referer")] {
-            if let value = root[key] as? String, HeaderPolicy.isSendable(name: canonical, value: value) { merged[canonical] = value }
-        }
-        let needsWeb = [root["parse"], root["jx"]].contains { value in
+        let flags = [payload["parse"] ?? root["parse"], payload["jx"] ?? root["jx"]]
+        let needsWeb = flags.contains { value in
             if let value = value as? NSNumber { return value.intValue == 1 }
             if let value = value as? String { return value == "1" || value == "true" }
             return false

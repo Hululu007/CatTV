@@ -6,6 +6,7 @@ struct ExpandedPlayer: View {
     @EnvironmentObject private var playback: PlaybackModel
     @Environment(\.dismiss) private var dismiss
     @State private var controls = true
+    @GestureState private var holding = false
     @State private var locked = false
     @State private var settings = false
     @State private var episodes = false
@@ -27,6 +28,15 @@ struct ExpandedPlayer: View {
                     }
                     .onTapGesture { if controls { controls = false } else { reveal() } }
                     .gesture(seekGesture(width: geometry.size.width))
+                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
+                        .sequenced(before: DragGesture(minimumDistance: 0))
+                        .updating($holding) { phase, state, _ in
+                            if case .second(true, _) = phase { state = true }
+                        })
+            }
+            if holding && !locked && playback.isPlaying {
+                Text(String(format: "%g×", Double(max(2, playback.selectedSpeed))))
+                    .padding().background(.black.opacity(0.65), in: Capsule())
             }
             if playback.resolving { ProgressView().tint(.white) }
             if let preview {
@@ -45,6 +55,10 @@ struct ExpandedPlayer: View {
         .statusBarHidden(!controls)
         .sheet(isPresented: $settings) { MediaTracksView().foregroundStyle(.primary) }
         .sheet(isPresented: $episodes) { EpisodeChooser().foregroundStyle(.primary) }
+        .onChange(of: holding) { active in
+            playback.setTemporarySpeed(active && !locked)
+        }
+        .onDisappear { playback.setTemporarySpeed(false) }
         .onChange(of: playback.activeLineID) { if $0 == nil { dismiss() } }
         .onChange(of: playback.isPlaying) { _ in reveal() }
         .onChange(of: episodes) { _ in reveal() }
@@ -61,7 +75,7 @@ struct ExpandedPlayer: View {
     private func seekGesture(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 16)
             .onChanged { gesture in
-                guard !locked, playback.durationSeconds > 0,
+                guard !locked, !holding, playback.durationSeconds > 0,
                       abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
                 let origin = dragOrigin ?? playback.elapsedSeconds
                 dragOrigin = origin

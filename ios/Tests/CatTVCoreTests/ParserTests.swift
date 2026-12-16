@@ -24,6 +24,12 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "Parser Agent")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Referer"), "https://parser.invalid/")
     }
+    func testNestedPlaybackMetadataOverridesOuterDefaults() throws {
+        let data = Data(#"{"parse":0,"referer":"old","data":{"url":"https://media.invalid/watch","parse":1,"headers":{"referer":"new","X-Invalid":"bad\r\nvalue"},"User-Agent":"Player"}}"#.utf8)
+        let result = try ParserRepository.decode(data, input: "source", headers: ["REFERER": "site"])
+        XCTAssertTrue(result.requiresWebParsing)
+        XCTAssertEqual(result.headers, ["referer": "new", "User-Agent": "Player"])
+    }
     func testNestedParserOutputAndProtocolRelativeURL() throws {
         let data = Data(#"{"data":{"url":"//media.invalid/a.m3u8"},"user-agent":"Media Agent","referer":"https://page.invalid/"}"#.utf8)
         let result = try ParserRepository.decode(data, input: "https://page.invalid/watch", headers: ["X-Site": "kept"])

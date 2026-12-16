@@ -19,7 +19,7 @@
 | 上下集、自动下一集 | PlaybackController / player 状态 | PlaybackModel | AVPlayerItem 结束事件及远程上下集接线；需真实媒体运行验证 |
 | 后台音频、锁屏 | PlaybackService、MusicSessionDelegate | 应用级 PlaybackModel、MPRemoteCommandCenter | 播放会话、锁屏命令、打断/耳机拔出处理；无真机验收 |
 | 画中画 | Android PiP 逻辑 | AVPlayerViewController | 已启用系统 PiP；返回页面恢复及系统回收待真机测试 |
-| 全屏、旋转 | DetailActivity、VideoOrientation、ui/player | AVKit 系统全屏、声明横竖屏 | 未完成安卓按钮位置、方向策略及自定义手势逐项对齐 |
+| 全屏、旋转 | DetailActivity、VideoOrientation、ui/player | ExpandedPlayer 自定义全屏，支持横竖屏 | 模拟器已覆盖全屏选集、切线、退出后进度。方向策略和手势差异见 PLAYER_PARITY.md |
 | AirPlay | Android 投屏为 DLNA 路径，不是 AirPlay | AVPlayer 外部播放 | 直接地址开关已启用；默认 loopback 代理关闭外部播放；另有用户主动开启的局域网 IPv4 代理路径，权限/接收端待真机验收 |
 | 定时退出 | PlaybackStopTimerState、PlaybackStopTimerSheet | PlaybackModel timer | 定时停止并释放音频会话；后台长时间运行待验收 |
 | 媒体徽章 | MediaBadges、MediaBadgePackParser、MediaBadgeSettings | MediaBadgeMatcher、BadgeStore | 内置规则及 HDR 分组优先级有测试；包导入/持久化接线；SVG 图片回退文字，RE2 与 ICU 规则差异待对照 |

@@ -272,12 +272,7 @@ struct DetailView: View {
                         Button("停止播放") { playback.stop() }
                     }.buttonStyle(.bordered)
                     Button("播放设置") { showMediaTracks = true }
-                    Menu("定时退出播放") {
-                        ForEach([15, 30, 60, 90], id: \.self) { minutes in
-                            Button("\(minutes) 分钟") { playback.setStopTimer(minutes: minutes) }
-                        }
-                        Button("取消定时") { playback.setStopTimer(minutes: nil) }
-                    }
+                    StopTimerButton()
                 }
             }.padding(6)
         }.navigationBarTitleDisplayMode(.inline)

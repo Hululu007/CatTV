@@ -10,6 +10,7 @@ struct ExpandedPlayer: View {
     @State private var locked = false
     @State private var settings: MediaTracksView.Panel?
     @State private var episodes = false
+    @State private var timerPanel = false
     @State private var preview: Double?
     @State private var dragOrigin: Double?
     @State private var direction: PlayerDrag?
@@ -65,6 +66,10 @@ struct ExpandedPlayer: View {
         .statusBarHidden(!controls)
         .sheet(item: $settings) { panel in MediaTracksView(panel: panel).foregroundStyle(.primary) }
         .sheet(isPresented: $episodes) { EpisodeChooser().foregroundStyle(.primary) }
+        .sheet(isPresented: $timerPanel) {
+            TimerPanel().foregroundStyle(.primary).buttonStyle(.automatic)
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }
         .onChange(of: holding) { active in
             playback.setTemporarySpeed(active && !locked)
         }
@@ -73,9 +78,10 @@ struct ExpandedPlayer: View {
         .onChange(of: playback.activeLineID) { if $0 == nil { dismiss() } }
         .onChange(of: playback.isPlaying) { _ in reveal() }
         .onChange(of: episodes) { _ in reveal() }
+        .onChange(of: timerPanel) { _ in reveal() }
         .onChange(of: settings) { _ in reveal() }
         .task(id: interaction) {
-            guard playback.isPlaying, !episodes, settings == nil else { return }
+            guard playback.isPlaying, !episodes, !timerPanel, settings == nil else { return }
             do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
             if preview == nil { controls = false }
         }
@@ -133,6 +139,9 @@ struct ExpandedPlayer: View {
                 Text(playback.title + "  " + playback.episodeName).lineLimit(1)
                     .accessibilityIdentifier("expanded-title")
                 Spacer()
+                icon(playback.stopDeadline == nil ? "timer" : "timer.circle.fill",
+                     playback.stopDeadline == nil ? "定时退出" : "定时已开启") { timerPanel = true }
+                    .accessibilityIdentifier("expanded-timer")
                 icon("player_ic_menu_subtitle", "字幕") { settings = .subtitles }
                 icon("player_ic_menu_audio", "音轨") { settings = .audio }
                 icon("lock.open", "锁定") { locked = true }

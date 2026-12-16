@@ -128,6 +128,7 @@ final class PlaybackModel: ObservableObject {
     private var notifications: [NSObjectProtocol] = []
     private var remoteTargets: [(MPRemoteCommand, Any)] = []
     private var timer: Task<Void, Never>?
+    @Published private(set) var stopDeadline: PlaybackDeadline?
     private var currentEpisode: Episode?
     private var interruptedPlaying = false
     init() {
@@ -307,11 +308,15 @@ final class PlaybackModel: ObservableObject {
         if player.rate == 0 { player.play() } else { player.pause(); saveProgress() }
     }
     func setStopTimer(minutes: Int?) {
+        let deadline = minutes.flatMap { PlaybackDeadline(minutes: $0) }
+        guard minutes == nil || deadline != nil else { return }
         timer?.cancel()
-        guard let minutes else { timer = nil; return }
+        stopDeadline = deadline
+        guard let deadline else { timer = nil; return }
         timer = Task { [weak self] in
-            do { try await Task.sleep(nanoseconds: UInt64(minutes) * 60 * 1_000_000_000) }
+            do { try await ContinuousClock().sleep(until: deadline.end, tolerance: .zero) }
             catch { return }
+            guard !Task.isCancelled, self?.stopDeadline == deadline else { return }
             self?.stop()
         }
     }
@@ -333,7 +338,7 @@ final class PlaybackModel: ObservableObject {
         let previousProxy = proxy; proxy = nil
         Task { await previousProxy?.stop() }
         if let timeObserver { player.removeTimeObserver(timeObserver); self.timeObserver = nil }
-        timer?.cancel(); timer = nil
+        setStopTimer(minutes: nil)
         player.pause(); player.replaceCurrentItem(with: nil)
         observation = nil; onProgress = nil; resume = nil
         video = nil; source = nil; line = nil; currentEpisode = nil

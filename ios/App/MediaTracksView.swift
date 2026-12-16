@@ -52,6 +52,7 @@ struct MediaTracksView: View {
         var id: String { rawValue }
     }
     var panel: Panel = .all
+    @AppStorage("CatTV.keepPlayerControls") private var keepControls = false
     @EnvironmentObject var playback: PlaybackModel
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = MediaTracksModel()
@@ -74,6 +75,7 @@ struct MediaTracksView: View {
                         }
                     }
                     PlaybackSkipView()
+                    Toggle("保持显示全屏播放控件", isOn: $keepControls)
                 }
                 if panel != .audio {
                     ExternalSubtitleSettings()

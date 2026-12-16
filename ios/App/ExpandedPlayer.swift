@@ -6,6 +6,8 @@ struct ExpandedPlayer: View {
     @EnvironmentObject private var playback: PlaybackModel
     @Environment(\.dismiss) private var dismiss
     @State private var controls = true
+    @AppStorage("CatTV.keepPlayerControls") private var keepControls = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @GestureState private var holding = false
     @State private var locked = false
     @State private var settings: MediaTracksView.Panel?
@@ -80,8 +82,10 @@ struct ExpandedPlayer: View {
         .onChange(of: episodes) { _ in reveal() }
         .onChange(of: timerPanel) { _ in reveal() }
         .onChange(of: settings) { _ in reveal() }
+        .onChange(of: keepControls) { _ in reveal() }
+        .onChange(of: voiceOver) { _ in reveal() }
         .task(id: interaction) {
-            guard playback.isPlaying, !episodes, !timerPanel, settings == nil else { return }
+            guard !keepControls, !voiceOver, playback.isPlaying, !episodes, !timerPanel, settings == nil else { return }
             do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
             if preview == nil { controls = false }
         }

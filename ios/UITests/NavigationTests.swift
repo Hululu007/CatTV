@@ -5,6 +5,7 @@ final class NavigationTests: XCTestCase {
         let server = try FixtureServer()
         defer { server.stop() }
         let app = XCUIApplication()
+        app.launchArguments += ["-CatTV.keepPlayerControls", "YES"]
         continueAfterFailure = false
         app.launch()
         XCTAssertTrue(app.buttons["nav-home"].waitForExistence(timeout: 15))

@@ -83,6 +83,28 @@ final class NavigationTests: XCTestCase {
         capture(app, name: "expanded-backup-episode")
         let exitPlayer = app.buttons["退出全屏"]
         if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        let audio = app.buttons["音轨"]
+        XCTAssertTrue(audio.waitForExistence(timeout: 5))
+        audio.tap()
+        XCTAssertTrue(app.navigationBars["音轨"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons["关闭"].tap()
+        let subtitles = app.buttons["字幕"]
+        XCTAssertTrue(subtitles.waitForExistence(timeout: 5))
+        subtitles.tap()
+        XCTAssertTrue(app.buttons["导入 SRT / WebVTT 文件"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons["关闭"].tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width > app.frame.height
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 15), .completed)
+        if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        XCTAssertTrue(app.buttons["上一集"].isEnabled)
+        XCTAssertFalse(app.buttons["下一集"].isEnabled)
+        capture(app, name: "expanded-landscape-controls")
+        XCUIDevice.shared.orientation = .portrait
+        if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         exitPlayer.tap()
         let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
         XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 30), .completed)

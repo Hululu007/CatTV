@@ -290,6 +290,11 @@ final class PlaybackModel: ObservableObject {
         start(video: video, source: source, line: line, episode: episode, parser: selectedParser,
               resume: resume, progress: onProgress, inheritedPosition: switching && position.isFinite ? position : nil)
     }
+    func hasAdjacent(_ direction: Int) -> Bool {
+        guard !isLive, !resolving, let line, let currentEpisode,
+              let index = line.episodes.firstIndex(where: { $0.id == currentEpisode.id }) else { return false }
+        return line.episodes.indices.contains(index + direction)
+    }
     func advance(_ direction: Int) {
         guard !isLive else { return }
         guard let line, let currentEpisode, let index = line.episodes.firstIndex(where: { $0.id == currentEpisode.id }) else { return }

@@ -45,6 +45,13 @@ final class MediaTracksModel: ObservableObject {
     }
 }
 struct MediaTracksView: View {
+    enum Panel: String, Identifiable {
+        case all = "播放设置"
+        case subtitles = "字幕"
+        case audio = "音轨"
+        var id: String { rawValue }
+    }
+    var panel: Panel = .all
     @EnvironmentObject var playback: PlaybackModel
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = MediaTracksModel()
@@ -53,36 +60,44 @@ struct MediaTracksView: View {
             List {
                 if model.loading { ProgressView("正在读取媒体轨道") }
                 if let failure = model.failure { Text(failure).foregroundStyle(.secondary) }
-                if !playback.isLive {
-                    Picker("画面比例", selection: Binding(get: { playback.screenScale }, set: playback.selectScale)) {
-                        ForEach(PlaybackModel.ScreenScale.allCases, id: \.self) { mode in
-                            Text(mode.rawValue).tag(mode)
+                if panel == .all {
+                    if !playback.isLive {
+                        Picker("画面比例", selection: Binding(get: { playback.screenScale }, set: playback.selectScale)) {
+                            ForEach(PlaybackModel.ScreenScale.allCases, id: \.self) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+                        Picker("播放倍速", selection: Binding(get: { playback.selectedSpeed }, set: playback.selectSpeed)) {
+                            ForEach(PlaybackModel.speeds, id: \.self) { speed in
+                                Text(String(format: "%g×", Double(speed))).tag(speed)
+                            }
                         }
                     }
-                    Picker("播放倍速", selection: Binding(get: { playback.selectedSpeed }, set: playback.selectSpeed)) {
-                        ForEach(PlaybackModel.speeds, id: \.self) { speed in
-                            Text(String(format: "%g×", Double(speed))).tag(speed)
+                    PlaybackSkipView()
+                }
+                if panel != .audio {
+                    ExternalSubtitleSettings()
+                }
+                if panel != .subtitles {
+                    Section("音轨") {
+                        if model.audio.isEmpty && !model.loading { Text("当前媒体没有可选音轨").foregroundStyle(.secondary) }
+                        if !model.audio.isEmpty { Button("自动选择音轨") { model.automatic(subtitle: false) } }
+                        ForEach(model.audio.indices, id: \.self) { index in
+                            option(model.audio[index], subtitle: false)
                         }
                     }
                 }
-                PlaybackSkipView()
-                ExternalSubtitleSettings()
-                Section("音轨") {
-                    if model.audio.isEmpty && !model.loading { Text("当前媒体没有可选音轨").foregroundStyle(.secondary) }
-                    if !model.audio.isEmpty { Button("自动选择音轨") { model.automatic(subtitle: false) } }
-                    ForEach(model.audio.indices, id: \.self) { index in
-                        option(model.audio[index], subtitle: false)
+                if panel != .audio {
+                    Section("内嵌字幕") {
+                        if model.subtitles.isEmpty && !model.loading { Text("当前媒体没有可选内嵌字幕").foregroundStyle(.secondary) }
+                        if !model.subtitles.isEmpty { Button("自动选择字幕") { model.automatic(subtitle: true) } }
+                        if model.canDisableSubtitles { Button("关闭字幕") { model.disableSubtitles() } }
+                        ForEach(model.subtitles.indices, id: \.self) { index in
+                            option(model.subtitles[index], subtitle: true)
+                        }
                     }
                 }
-                Section("内嵌字幕") {
-                    if model.subtitles.isEmpty && !model.loading { Text("当前媒体没有可选内嵌字幕").foregroundStyle(.secondary) }
-                    if !model.subtitles.isEmpty { Button("自动选择字幕") { model.automatic(subtitle: true) } }
-                    if model.canDisableSubtitles { Button("关闭字幕") { model.disableSubtitles() } }
-                    ForEach(model.subtitles.indices, id: \.self) { index in
-                        option(model.subtitles[index], subtitle: true)
-                    }
-                }
-            }.navigationTitle("播放设置").navigationBarTitleDisplayMode(.inline)
+            }.navigationTitle(panel.rawValue).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
                 .task(id: playback.player.currentItem.map(ObjectIdentifier.init)) { await model.load(playback.player.currentItem) }
         }

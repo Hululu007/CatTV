@@ -8,7 +8,7 @@ struct ExpandedPlayer: View {
     @State private var controls = true
     @GestureState private var holding = false
     @State private var locked = false
-    @State private var settings = false
+    @State private var settings: MediaTracksView.Panel?
     @State private var episodes = false
     @State private var preview: Double?
     @State private var dragOrigin: Double?
@@ -53,7 +53,7 @@ struct ExpandedPlayer: View {
         }
         .foregroundStyle(.white).buttonStyle(.plain)
         .statusBarHidden(!controls)
-        .sheet(isPresented: $settings) { MediaTracksView().foregroundStyle(.primary) }
+        .sheet(item: $settings) { panel in MediaTracksView(panel: panel).foregroundStyle(.primary) }
         .sheet(isPresented: $episodes) { EpisodeChooser().foregroundStyle(.primary) }
         .onChange(of: holding) { active in
             playback.setTemporarySpeed(active && !locked)
@@ -64,7 +64,7 @@ struct ExpandedPlayer: View {
         .onChange(of: episodes) { _ in reveal() }
         .onChange(of: settings) { _ in reveal() }
         .task(id: interaction) {
-            guard playback.isPlaying, !episodes, !settings else { return }
+            guard playback.isPlaying, !episodes, settings == nil else { return }
             do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
             if preview == nil { controls = false }
         }
@@ -96,6 +96,8 @@ struct ExpandedPlayer: View {
                 Text(playback.title + "  " + playback.episodeName).lineLimit(1)
                     .accessibilityIdentifier("expanded-title")
                 Spacer()
+                icon("player_ic_menu_subtitle", "字幕") { settings = .subtitles }
+                icon("player_ic_menu_audio", "音轨") { settings = .audio }
                 icon("lock.open", "锁定") { locked = true }
             }.padding(.horizontal, 8).background(.black.opacity(0.45))
             Spacer()
@@ -114,20 +116,26 @@ struct ExpandedPlayer: View {
                     Text(clock(playback.durationSeconds))
                 }.font(.caption.monospacedDigit()).padding(.horizontal, 12)
                 HStack(spacing: 0) {
-                    icon("gobackward.10", "快退十秒") { playback.seek(seconds: playback.elapsedSeconds - 10) }
-                    icon(playback.isPlaying ? "pause.fill" : "play.fill", playback.isPlaying ? "暂停" : "播放") { playback.toggle() }
-                    icon("goforward.10", "快进十秒") { playback.seek(seconds: playback.elapsedSeconds + 10) }
-                    icon("forward.end.fill", "下一集") { playback.advance(1) }
+                    icon("player_ic_replay_10", "快退十秒") { playback.seek(seconds: playback.elapsedSeconds - 10) }
+                    icon(playback.isPlaying ? "player_ic_pause" : "player_ic_play", playback.isPlaying ? "暂停" : "播放") { playback.toggle() }
+                    icon("player_ic_forward_10", "快进十秒") { playback.seek(seconds: playback.elapsedSeconds + 10) }
+                    icon("player_ic_prev", "上一集") { playback.advance(-1) }
+                        .disabled(!playback.hasAdjacent(-1))
+                    icon("player_ic_next", "下一集") { playback.advance(1) }
+                        .disabled(!playback.hasAdjacent(1))
                     Spacer(minLength: 0)
-                    icon("rectangle.stack", "全屏选集") { episodes = true }
+                    icon("player_ic_menu_episodes", "全屏选集") { episodes = true }
                     Menu {
                         ForEach(PlaybackModel.speeds, id: \.self) { rate in
                             Button(String(format: "%g×", Double(rate))) { playback.selectSpeed(rate); reveal() }
                         }
                     } label: {
-                        Text(String(format: "%g×", Double(playback.selectedSpeed))).frame(minWidth: 44, minHeight: 44)
+                        Image("player_ic_speed").resizable().scaledToFit().frame(width: 24, height: 24)
+                            .frame(maxWidth: 44, minHeight: 44)
+                            .accessibilityLabel("播放倍速")
+                            .accessibilityValue(String(format: "%g×", Double(playback.selectedSpeed)))
                     }
-                    icon("slider.horizontal.3", "播放参数") { settings = true }
+                    icon("player_ic_params", "播放参数") { settings = .all }
                 }
             }.padding(.vertical, 6).background(.black.opacity(0.55))
         }
@@ -135,7 +143,12 @@ struct ExpandedPlayer: View {
 
     private func icon(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button { reveal(); action() } label: {
-            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+            if symbol.hasPrefix("player_ic_") {
+                Image(symbol).resizable().scaledToFit().frame(width: 26, height: 26)
+                    .frame(minWidth: 32, maxWidth: 44, minHeight: 44).contentShape(Rectangle())
+            } else {
+                Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
         }.accessibilityLabel(label)
     }
 

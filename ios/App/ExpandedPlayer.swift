@@ -157,8 +157,10 @@ struct ExpandedPlayer: View {
                     icon(playback.isPlaying ? "player_ic_pause" : "player_ic_play", playback.isPlaying ? "暂停" : "播放") { playback.toggle() }
                     icon("player_ic_forward_10", "快进十秒") { playback.seek(seconds: playback.elapsedSeconds + 10) }
                     icon("player_ic_prev", "上一集") { playback.advance(-1) }
+                        .accessibilityIdentifier("expanded-previous")
                         .disabled(!playback.hasAdjacent(-1))
                     icon("player_ic_next", "下一集") { playback.advance(1) }
+                        .accessibilityIdentifier("expanded-next")
                         .disabled(!playback.hasAdjacent(1))
                     Spacer(minLength: 0)
                     icon("player_ic_menu_episodes", "全屏选集") { episodes = true }

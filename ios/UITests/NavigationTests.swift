@@ -101,8 +101,12 @@ final class NavigationTests: XCTestCase {
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 15), .completed)
         if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        XCTAssertTrue(app.buttons["上一集"].isEnabled)
-        XCTAssertFalse(app.buttons["下一集"].isEnabled)
+        let previous = app.buttons["expanded-previous"]
+        let next = app.buttons["expanded-next"]
+        XCTAssertTrue(previous.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.exists)
+        XCTAssertTrue(previous.isEnabled)
+        XCTAssertFalse(next.isEnabled)
         capture(app, name: "expanded-landscape-controls")
         XCUIDevice.shared.orientation = .portrait
         if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }

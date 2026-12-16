@@ -9,6 +9,7 @@ struct ExternalSubtitleSettings: View {
     var body: some View {
         Section("外部字幕") {
             Button("导入 SRT / WebVTT 文件") { importing = true }
+            RemoteTextLoader(comments: false)
             if let name = playback.subtitleName {
                 Text(name)
                 Text(String(format: "字幕延后 %.1f 秒", playback.subtitleOffset))

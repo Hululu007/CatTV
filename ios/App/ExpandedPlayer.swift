@@ -28,6 +28,7 @@ struct ExpandedPlayer: View {
                        subtitleOffset: playback.subtitleOffset, videoGravity: playback.screenScale.gravity,
                        systemControls: false)
                 .ignoresSafeArea().allowsHitTesting(false)
+            CommentDisplay()
             GeometryReader { geometry in
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture(count: 2) {
@@ -46,6 +47,10 @@ struct ExpandedPlayer: View {
                     .padding().background(.black.opacity(0.65), in: Capsule())
             }
             if playback.resolving { ProgressView().tint(.white) }
+            if let failure = playback.failure {
+                Text(failure).lineLimit(3).padding().background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .environment(\.colorScheme, .dark).allowsHitTesting(false)
+            }
             if let level, let direction {
                 Label((direction == .brightness ? "亮度 " : "播放音量 ") + "\(Int((level * 100).rounded()))%",
                       systemImage: direction == .brightness ? "sun.max.fill" : (level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill"))
@@ -219,6 +224,18 @@ private struct EpisodeChooser: View {
             let lines = playback.playbackLines
             let current = selected ?? playback.activeLineID
             ScrollView {
+                if !playback.parserChoices.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            Button("自动解析") { playback.switchParser(nil); dismiss() }
+                                .buttonStyle(CatalogChipStyle(selected: playback.selectedParser == nil))
+                            ForEach(playback.parserChoices) { parser in
+                                Button(parser.name) { playback.switchParser(parser); dismiss() }
+                                    .buttonStyle(CatalogChipStyle(selected: playback.selectedParser == parser))
+                            }
+                        }
+                    }.disabled(playback.resolving)
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(lines) { line in

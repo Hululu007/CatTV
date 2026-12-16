@@ -208,6 +208,7 @@ struct DetailView: View {
                     if !expanded {
                         PlayerHost(player: playback.player, subtitles: playback.subtitleCues,
                                    subtitleOffset: playback.subtitleOffset, videoGravity: playback.screenScale.gravity)
+                        CommentDisplay()
                     }
                     if playback.activeLineID != nil && !playback.isLive {
                         Button { expanded = true } label: {
@@ -218,6 +219,7 @@ struct DetailView: View {
                     }
                 }.frame(height: 220)
                 .fullScreenCover(isPresented: $expanded) { ExpandedPlayer() }
+                .onChange(of: playback.selectedParser) { selectedParser = $0 }
                 .onChange(of: playback.activeLineID) { id in
                     if let id, !playback.isLive { lineIndex = id }
                 }

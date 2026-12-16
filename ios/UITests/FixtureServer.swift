@@ -86,6 +86,12 @@ final class FixtureServer: @unchecked Sendable {
                 }
                 let response: [String: Any] = ["class": [["type_id": 1, "type_name": "Fixture"]], "list": items, "page": 1, "pagecount": 1]
                 send(connection, data: try JSONSerialization.data(withJSONObject: response), mime: "application/json", headOnly: method == "HEAD")
+            case "/comments.json":
+                let comments = #"{"comments":[{"p":"0,5,16777215","m":"CI comment"},{"progress":1000,"text":"CI scroll"}]}"#
+                send(connection, data: Data(comments.utf8), mime: "application/json", headOnly: method == "HEAD")
+            case "/ci.vtt":
+                let captions = "WEBVTT\n\n00:00:00.000 --> 00:00:06.000\nCI caption\n"
+                send(connection, data: Data(captions.utf8), mime: "text/vtt", headOnly: method == "HEAD")
             case "/parser":
                 let html = "<html><body><video muted autoplay playsinline src=\"\(baseURL)/test.mp4\"></video></body></html>"
                 send(connection, data: Data(html.utf8), mime: "text/html", headOnly: method == "HEAD")

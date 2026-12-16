@@ -76,6 +76,8 @@ struct MediaTracksView: View {
                     }
                     PlaybackSkipView()
                     Toggle("保持显示全屏播放控件", isOn: $keepControls)
+                    NavigationLink("弹幕") { CommentSettings() }.accessibilityIdentifier("comment-settings")
+                    NavigationLink("播放信息与缓冲") { PlaybackInfo() }
                 }
                 if panel != .audio {
                     ExternalSubtitleSettings()

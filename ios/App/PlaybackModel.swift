@@ -5,6 +5,42 @@ import CatTVCore
 
 @MainActor
 final class PlaybackModel: ObservableObject {
+    @Published private(set) var comments: [TimedComment] = []
+    @Published var commentOffset = 0.0
+    func resetComments() { comments = []; commentOffset = 0 }
+    func loadText(_ url: URL, comments: Bool, local: Bool) async throws {
+        guard !resolving, let item = player.currentItem else { throw SourceError.invalidConfiguration("请先开始播放") }
+        let expected = token
+        let data = try await Task.detached { () throws -> Data in
+            let limit = 4194304
+            if local {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let file = try FileHandle(forReadingFrom: url)
+                defer { try? file.close() }
+                return try file.read(upToCount: limit + 1) ?? Data()
+            }
+            var request = URLRequest(url: url, timeoutInterval: 20)
+            request.httpShouldHandleCookies = false
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                throw SourceError.invalidConfiguration("下载失败，请检查地址或服务状态")
+            }
+            var body = Data()
+            for try await byte in bytes {
+                guard body.count < limit else { throw SourceError.invalidConfiguration("文件超过 4 MB") }
+                body.append(byte)
+            }
+            return body
+        }.value
+        let decoded = try await Task.detached { () throws -> ([TimedComment], [SubtitleCue]) in
+            if comments { return (try TimedComment.decode(data), []) }
+            return ([], try SubtitleDocument.decode(data))
+        }.value
+        guard expected == token, item === player.currentItem else { throw SourceError.invalidConfiguration("播放内容已切换，请重新加载") }
+        if comments { self.comments = decoded.0; commentOffset = 0 }
+        else { setSubtitles(decoded.1, name: url.lastPathComponent.isEmpty ? "网络字幕" : url.lastPathComponent) }
+    }
     @Published private(set) var subtitleCues: [SubtitleCue] = []
     @Published private(set) var subtitleName: String?
     @Published var subtitleOffset = 0.0
@@ -118,7 +154,13 @@ final class PlaybackModel: ObservableObject {
     private var resume: ((Episode) -> Double)?
     private var video: Video?
     private var source: SourceSite?
-    private var selectedParser: ParserEndpoint?
+    @Published private(set) var selectedParser: ParserEndpoint?
+    var parserChoices: [ParserEndpoint] { source?.parsers ?? [] }
+    func switchParser(_ parser: ParserEndpoint?) {
+        guard !resolving, !isLive, let currentEpisode, parser != selectedParser else { return }
+        selectedParser = parser
+        open(currentEpisode, inheritedPosition: player.currentTime().seconds)
+    }
     private var line: PlaybackLine?
     private var task: Task<Void, Never>?
     private var token = UUID()
@@ -179,7 +221,7 @@ final class PlaybackModel: ObservableObject {
         open(episode, inheritedPosition: inheritedPosition)
     }
     private func open(_ episode: Episode, inheritedPosition: Double? = nil) {
-        if currentEpisode?.id != episode.id { clearSubtitles() }
+        if currentEpisode?.id != episode.id { clearSubtitles(); resetComments() }
         task?.cancel()
         token = UUID()
         let expected = token
@@ -196,9 +238,12 @@ final class PlaybackModel: ObservableObject {
                 guard !Task.isCancelled, token == expected else { return }
                 let nextProxy: MediaHTTPProxy?
                 let url: URL
-                if resource.headers.isEmpty { nextProxy = nil; url = resource.url }
+                let limit = UserDefaults.standard.integer(forKey: "CatTV.segmentMB")
+                let cache = !isLive && [128, 256, 512, 1024].contains(limit) && resource.url.pathExtension.lowercased() == "m3u8"
+                if cache { SegmentCache.store.diskCapacity = limit * 1024 * 1024 }
+                if resource.headers.isEmpty && !cache { nextProxy = nil; url = resource.url }
                 else {
-                    let created = MediaHTTPProxy(origin: resource.url, headers: resource.headers, exposure: useLANProxy ? .localNetwork : .loopback)
+                    let created = MediaHTTPProxy(origin: resource.url, headers: resource.headers, exposure: useLANProxy ? .localNetwork : .loopback, cacheSegments: cache)
                     do { url = try await created.start() }
                     catch { await created.stop(); throw error }
                     nextProxy = created
@@ -223,6 +268,7 @@ final class PlaybackModel: ObservableObject {
         try AVAudioSession.sharedInstance().setActive(true)
         if let timeObserver { player.removeTimeObserver(timeObserver); self.timeObserver = nil }
         let item = AVPlayerItem(url: url)
+        if !isLive { item.preferredForwardBufferDuration = UserDefaults.standard.double(forKey: "CatTV.forwardBuffer") }
         observation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             if item.status == .failed {
                 let message = item.error?.localizedDescription ?? "播放失败"
@@ -330,6 +376,7 @@ final class PlaybackModel: ObservableObject {
         if !enabled && usingLANProxy { stop() }
     }
     func stop() {
+        resetComments()
         clearSubtitles()
         usingLANProxy = false
         saveProgress()

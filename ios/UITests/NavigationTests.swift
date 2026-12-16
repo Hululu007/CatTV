@@ -94,6 +94,11 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(subtitles.waitForExistence(timeout: 5))
         subtitles.tap()
         XCTAssertTrue(app.buttons["导入 SRT / WebVTT 文件"].waitForExistence(timeout: 10))
+        let remoteCaption = app.textFields["网络字幕地址"]
+        remoteCaption.tap()
+        remoteCaption.typeText(server.baseURL + "/ci.vtt")
+        app.buttons["加载网络字幕"].tap()
+        XCTAssertTrue(app.staticTexts["ci.vtt"].waitForExistence(timeout: 15))
         app.navigationBars.buttons["关闭"].tap()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -124,6 +129,21 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["片头 5 秒"].waitForExistence(timeout: 5))
         app.buttons["skip-reset"].tap()
         XCTAssertTrue(app.staticTexts["片头 0 秒"].exists)
+        let commentSettings = app.buttons["comment-settings"]
+        if !commentSettings.isHittable { app.swipeUp() }
+        XCTAssertTrue(commentSettings.waitForExistence(timeout: 10))
+        commentSettings.tap()
+        let commentAddress = app.textFields["弹幕地址"]
+        XCTAssertTrue(commentAddress.waitForExistence(timeout: 10))
+        commentAddress.tap()
+        commentAddress.typeText(server.baseURL + "/comments.json")
+        app.buttons["加载弹幕"].tap()
+        let count = app.staticTexts["comment-count"]
+        XCTAssertTrue(count.waitForExistence(timeout: 15))
+        XCTAssertEqual(count.label, "已加载 2 条弹幕")
+        capture(app, name: "comments-loaded")
+        app.navigationBars["弹幕"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["关闭"].waitForExistence(timeout: 10))
         app.buttons["关闭"].tap()
         app.buttons["停止播放"].tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()

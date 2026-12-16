@@ -7,6 +7,7 @@ public actor MediaHTTPProxy {
     private var advertisedHost = "127.0.0.1"
     private let headers: [String: String]
     private let session: URLSession
+    private let segmentSession: URLSession?
     private let queue = DispatchQueue(label: "com.cattv.ios.media-proxy", qos: .userInitiated)
     private var listener: NWListener?
     private var port: UInt16?
@@ -14,13 +15,21 @@ public actor MediaHTTPProxy {
     private var reverseRoutes: [URL: String] = [:]
     private var connections: [UUID: NWConnection] = [:]
     private var tasks: [UUID: Task<Void, Never>] = [:]
-    public init(origin: URL, headers: [String: String], session: URLSession? = nil, exposure: MediaProxyExposure = .loopback) {
+    public init(origin: URL, headers: [String: String], session: URLSession? = nil, exposure: MediaProxyExposure = .loopback, cacheSegments: Bool = false) {
         self.origin = origin
         self.exposure = exposure
         self.headers = headers
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
         self.session = session ?? URLSession(configuration: configuration)
+        if cacheSegments && session == nil && headers.keys.allSatisfy({ $0.lowercased() == "user-agent" }) {
+            let media = URLSessionConfiguration.default
+            media.urlCache = SegmentCache.store
+            media.httpCookieStorage = nil
+            media.urlCredentialStorage = nil
+            media.timeoutIntervalForRequest = 30
+            segmentSession = URLSession(configuration: media, delegate: SegmentCachePolicy(), delegateQueue: nil)
+        } else { segmentSession = nil }
     }
     public func start() async throws -> URL {
         if exposure == .loopback { advertisedHost = "127.0.0.1" }
@@ -55,6 +64,7 @@ public actor MediaHTTPProxy {
         for connection in connections.values { connection.cancel() }
         tasks.removeAll(); connections.removeAll(); routes.removeAll(); reverseRoutes.removeAll()
         session.invalidateAndCancel()
+        segmentSession?.invalidateAndCancel()
     }
     private func address(for url: URL) throws -> URL {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil, let port else { throw SourceError.invalidURL }
@@ -107,7 +117,8 @@ public actor MediaHTTPProxy {
                     }
                 }
             }
-            let (bytes, response) = try await session.bytes(for: request)
+            let activeSession = SegmentCache.eligible(request) ? (segmentSession ?? session) : session
+            let (bytes, response) = try await activeSession.bytes(for: request)
             guard let response = response as? HTTPURLResponse else { throw SourceError.invalidURL }
             let mime = response.value(forHTTPHeaderField: "Content-Type") ?? "application/octet-stream"
             let manifest = mime.lowercased().contains("mpegurl") || url.pathExtension.lowercased() == "m3u8"

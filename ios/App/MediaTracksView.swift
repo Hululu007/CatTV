@@ -54,6 +54,11 @@ struct MediaTracksView: View {
                 if model.loading { ProgressView("正在读取媒体轨道") }
                 if let failure = model.failure { Text(failure).foregroundStyle(.secondary) }
                 if !playback.isLive {
+                    Picker("画面比例", selection: Binding(get: { playback.screenScale }, set: playback.selectScale)) {
+                        ForEach(PlaybackModel.ScreenScale.allCases, id: \.self) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
                     Picker("播放倍速", selection: Binding(get: { playback.selectedSpeed }, set: playback.selectSpeed)) {
                         ForEach(PlaybackModel.speeds, id: \.self) { speed in
                             Text(String(format: "%g×", Double(speed))).tag(speed)

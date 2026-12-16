@@ -21,6 +21,29 @@ final class PlaybackModel: ObservableObject {
         guard expected == token, player.currentItem != nil else { throw SourceError.invalidConfiguration("播放内容已经切换，请重新导入字幕") }
         setSubtitles(cues, name: url.lastPathComponent)
     }
+    enum ScreenScale: String, CaseIterable {
+        case fit = "适应画面"
+        case stretch = "拉伸填满"
+        case crop = "居中裁剪"
+
+        var gravity: AVLayerVideoGravity {
+            switch self {
+            case .fit: return .resizeAspect
+            case .stretch: return .resize
+            case .crop: return .resizeAspectFill
+            }
+        }
+    }
+    @Published private(set) var screenScale: ScreenScale = .fit
+    private var scaleKey: String? {
+        guard !isLive, let source, let video else { return nil }
+        return "CatTV.scale." + LibraryIdentity.video(source: source, videoID: video.id)
+    }
+    func selectScale(_ scale: ScreenScale) {
+        guard let scaleKey else { return }
+        screenScale = scale
+        UserDefaults.standard.set(scale.rawValue, forKey: scaleKey)
+    }
     static let speeds: [Float] = [0.75, 1, 1.25, 1.5, 1.75, 2, 3]
     @Published private(set) var selectedSpeed: Float = 1
     private var speedKey: String? {
@@ -133,6 +156,7 @@ final class PlaybackModel: ObservableObject {
         self.video = video; self.source = source; self.line = line
         selectedParser = parser
         self.isLive = isLive
+        screenScale = scaleKey.flatMap { UserDefaults.standard.string(forKey: $0) }.flatMap(ScreenScale.init(rawValue:)) ?? .fit
         restoreSpeed()
         loadSkipSettings()
         self.resume = resume; onProgress = progress
@@ -343,6 +367,7 @@ struct PlayerHost: UIViewControllerRepresentable {
     let player: AVPlayer
     var subtitles: [SubtitleCue] = []
     var subtitleOffset = 0.0
+    var videoGravity: AVLayerVideoGravity = .resizeAspect
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
@@ -355,6 +380,7 @@ struct PlayerHost: UIViewControllerRepresentable {
         return controller
     }
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        if controller.videoGravity != videoGravity { controller.videoGravity = videoGravity }
         if controller.player !== player { controller.player = player }
         context.coordinator.attach(to: controller, player: player)
         context.coordinator.cues = subtitles

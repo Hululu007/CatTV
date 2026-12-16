@@ -20,27 +20,38 @@ final class WebMediaSniffer: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         controller.add(WeakScriptHandler(self), name: "catMedia")
+        webView.navigationDelegate = self
+    }
+    private func installDetector() {
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
         let script = #"""
         (() => {
-          const emit = u => { if (typeof u === 'string' && /^https?:/i.test(u)) window.webkit.messageHandlers.catMedia.postMessage(u); };
+          const sent = new Set();
+          const emit = u => {
+            if (typeof u !== 'string' || !/^https?:/i.test(u) || sent.has(u)) return;
+            if (!/\.(m3u8|mp4|m4v|mov|mp3|m4a|aac)(?:[?#]|$)/i.test(u)) return;
+            window.webkit.messageHandlers.catMedia.postMessage(["\#(generation.uuidString)", u]);
+            sent.add(u);
+          };
           const scan = () => {
             document.querySelectorAll('video,source,audio').forEach(v => emit(v.currentSrc || v.src));
             performance.getEntriesByType('resource').forEach(v => emit(v.name));
           };
-          new PerformanceObserver(items => items.getEntries().forEach(v => emit(v.name))).observe({entryTypes:['resource']});
           document.addEventListener('DOMContentLoaded', scan, true);
           document.addEventListener('loadedmetadata', scan, true);
           new MutationObserver(scan).observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
           setInterval(scan, 500);
           scan();
+          if (window.PerformanceObserver) new PerformanceObserver(items => items.getEntries().forEach(v => emit(v.name))).observe({entryTypes:['resource']});
         })();
         """#
         controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        webView.navigationDelegate = self
     }
     func sniff(_ resource: ResolvedPlayback, timeout: Int = 30) async throws -> ResolvedPlayback {
         cancel()
         generation = UUID()
+        installDetector()
         let expected = generation
         headers = resource.headers
         webView.customUserAgent = resource.headers.first { $0.key.lowercased() == "user-agent" }?.value
@@ -72,7 +83,19 @@ final class WebMediaSniffer: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         continuation.resume(with: result)
     }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let text = message.body as? String, let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+        guard let payload = message.body as? [String], payload.count == 2, payload[0] == generation.uuidString else { return }
+        inspect(payload[1])
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigation === activeNavigation, continuation != nil else { return }
+        let expected = generation
+        webView.evaluateJavaScript("Array.from(document.querySelectorAll('video,source,audio'), v => v.currentSrc || v.src)") { [weak self] value, _ in
+            guard let self, self.generation == expected, let sources = value as? [String] else { return }
+            for source in sources { self.inspect(source) }
+        }
+    }
+    private func inspect(_ text: String) {
+        guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               ["m3u8", "mp4", "m4v", "mov", "mp3", "m4a", "aac"].contains(url.pathExtension.lowercased()) else { return }
         accept(url)
     }

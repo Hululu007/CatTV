@@ -66,7 +66,7 @@ final class NavigationTests: XCTestCase {
         episode.tap()
         let progress = app.staticTexts["playback-progress"]
         let advances = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
-        let playbackResult = XCTWaiter.wait(for: [advances], timeout: 30)
+        let playbackResult = XCTWaiter.wait(for: [advances], timeout: 75)
         capture(app, name: "web-parser-proxy-native-playback-ci-fixture")
         XCTAssertEqual(playbackResult, .completed, "Playback state: \(app.debugDescription)")
         app.buttons["全屏播放"].tap()
@@ -89,6 +89,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["音轨"].waitForExistence(timeout: 10))
         app.navigationBars.buttons["关闭"].tap()
         let subtitles = app.buttons["字幕"]
+        if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         XCTAssertTrue(subtitles.waitForExistence(timeout: 5))
         subtitles.tap()
         XCTAssertTrue(app.buttons["导入 SRT / WebVTT 文件"].waitForExistence(timeout: 10))

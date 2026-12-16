@@ -112,6 +112,10 @@ final class LibraryModel: ObservableObject {
         query.page = 1
         fetch(append: false)
     }
+    func prefetchIfNeeded(visibleID: String) {
+        guard videos.suffix(4).contains(where: { $0.id == visibleID }) else { return }
+        loadMore()
+    }
     func loadMore() {
         guard canLoadMore, !busy else { return }
         query.page += 1

@@ -36,9 +36,9 @@ struct RootView: View {
                     VStack(spacing: 12) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack {
-                                Button("首页") { library.load() }.buttonStyle(CatalogChipStyle(selected: library.query.category == nil))
+                                Button("首页") { library.load() }.buttonStyle(HomeCategoryStyle(selected: library.query.category == nil))
                                 ForEach(library.categories) { category in
-                                    Button(category.name) { library.load(category: category.id) }.buttonStyle(CatalogChipStyle(selected: library.query.category == category.id))
+                                    Button(category.name) { library.load(category: category.id) }.buttonStyle(HomeCategoryStyle(selected: library.query.category == category.id))
                                 }
                             }.padding(.horizontal, 16)
                         }
@@ -63,6 +63,7 @@ struct RootView: View {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
                             ForEach(library.videos) { video in
                                 CatalogTile(video: video, source: library.site)
+                                    .onAppear { library.prefetchIfNeeded(visibleID: video.id) }
                             }
                         }.padding(.horizontal, 16)
                         if library.canLoadMore { Button("加载更多") { library.loadMore() }.disabled(library.busy).padding() }

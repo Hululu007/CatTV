@@ -54,3 +54,21 @@ struct CatalogChipStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
+
+struct HomeCategoryStyle: ButtonStyle {
+    let selected: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+            .overlay(alignment: .bottom) {
+                if selected {
+                    Capsule().fill(Color.accentColor).frame(height: 3).padding(.horizontal, 16)
+                }
+            }
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}

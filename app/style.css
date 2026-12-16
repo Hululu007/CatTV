@@ -1,0 +1,38 @@
+:root{--accent:#bd2553;--tint:#ffe2e8;--panel:#ffffffeb;--muted:#69666b}
+body{background:linear-gradient(130deg,#fff6f5,#f5f4f6 45%,#fff7ec);background-attachment:fixed}
+body.night{--panel:#252329;--tint:#57303e;--accent:#ff99ad;--muted:#beb9c3;background:#101014;color:#faf7f9;color-scheme:dark}
+aside,button,input,select,.result{background:var(--panel)}aside{box-shadow:0 6px 32px #51213910;max-height:95vh;overflow:auto;scrollbar-width:none}
+aside button{background:transparent}button:hover,aside button:hover,.on{background:var(--tint);color:var(--accent)}
+.brand{left:12px;top:8px;text-align:center;color:var(--accent);font-size:17px}.brand img{display:block;width:65px;height:61px;object-fit:cover;transform:scale(1.32)}
+main{padding-top:20px}.card i,em{color:var(--muted)}.card footer{font-weight:500}.art{overflow:hidden}.art:hover{filter:brightness(1.12)}.row{padding-bottom:7px}.dots button.active{background:var(--accent)}.hero{font-family:STSong,SimSun,serif}.grid .card{max-width:200px}
+.item{display:flex;align-items:center;gap:14px;padding:13px;margin-bottom:8px;background:var(--panel);border-radius:16px;overflow-wrap:anywhere}.item strong{flex:1}.item img{width:55px;height:72px;object-fit:cover;border-radius:8px}.item button{background:var(--tint);color:var(--accent)}.item small{display:block;margin:0;padding:5px 0;color:var(--muted);font-weight:400}
+article{max-width:1050px;margin:auto}input{width:100%;margin:5px 0 20px}video{background:black;width:100%;height:67vh}h2 button{color:inherit}aside span{line-height:22px}button{transition:background .15s}.dark .on{background:#c62959;color:white}
+@media(max-height:680px){.brand{display:none}aside button{padding:4px 0}}
+#kind{max-width:26%}#address,#term{min-width:90px}.item button{white-space:nowrap}#episodes button{margin:4px}#output{margin-top:18px}.item select{max-width:36%}
+.homebar{display:flex;align-items:center;gap:8px;margin-bottom:12px}.homebar b{margin-right:auto}.homebar button{padding:7px 14px}.film{position:relative;isolation:isolate;background:#252329;padding:0;align-items:flex-end;justify-content:flex-start}.film img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 33%;z-index:-2}.film:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 38%,#080814de);z-index:-1}.film .filmTitle{font:600 16px Microsoft YaHei;letter-spacing:0;text-align:left;padding:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hero .filmTitle{font-size:clamp(22px,2.4vw,48px);padding:4%}.wide .film .filmTitle{font-size:18px}.row:not(.wide) .filmTitle,.row:not(.wide) .film:before{display:none}.card footer{font-size:13px;white-space:nowrap;overflow:hidden}.card i{flex-shrink:0}.row.wide .film{padding:0}
+.brand img{transform:none;object-fit:contain;height:54px;width:54px;border-radius:16px;margin:0 auto 4px}.brand{top:14px}.hero.film{flex-direction:row;justify-content:flex-start;align-items:flex-end}.hero.film img{object-position:center 39%}.hero.film .filmTitle{padding:20px 24px}.film .filmTitle{pointer-events:none}
+.shelfControls{float:right;display:flex;gap:6px;align-items:center}
+.shelfControls button{float:none;background:var(--panel);border-radius:16px;min-width:30px;height:30px;padding:0 10px;font:14px "Microsoft YaHei"}
+.shelfControls button[aria-label]{font:22px/26px "Segoe UI"}
+.shelfControls button:disabled{opacity:.35;cursor:default}
+.shelfControls button:hover:not(:disabled){color:var(--accent);background:var(--tint)}
+main h2{line-height:32px;clear:both}
+.row{overflow-x:auto;overflow-y:hidden}
+.row.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));row-gap:18px}
+.row.wide.grid{grid-template-columns:repeat(auto-fill,minmax(225px,1fr))}
+.row.grid .card{min-width:0;max-width:none}
+body{overflow-y:scroll}
+.catalogFooter:not([hidden]){display:flex;align-items:center;justify-content:center;gap:18px;padding:16px;color:var(--muted);font-size:14px}
+.catalogFooter button{background:var(--tint);color:var(--accent)}
+
+
+.library{padding-top:0}
+.library header{display:flex;gap:18px;align-items:center;position:sticky;top:0;z-index:4;padding:18px 0 14px;margin-bottom:6px;background:#f7f5f5f5;backdrop-filter:blur(16px)}
+.night .library header{background:#101014f5}
+.library h1{font-size:22px;margin:0}
+.library header span{margin-left:auto;color:var(--muted);font-size:14px}
+.library header button{color:var(--accent);background:var(--tint);padding:9px 15px}
+.library .grid .card{max-width:none;width:100%}
+.library .grid{overflow:visible}
+.library .grid footer{white-space:normal;gap:6px}
+.library .grid .film{display:flex}

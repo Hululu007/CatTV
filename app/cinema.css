@@ -1,0 +1,47 @@
+:root{--rose:#ff5078}
+#features{gap:16px}
+#features .hero{position:relative;aspect-ratio:2.04;display:block;padding:0;overflow:hidden;background:#171720;border-radius:19px;isolation:isolate;text-align:left;animation:appear .45s ease;width:calc(50% - 8px)}
+#features .hero img.glow{width:100%;height:100%;filter:blur(25px) brightness(.6);transform:scale(1.28);z-index:-3}
+#features .hero img:not(.glow,.movieLogo,.rating img){width:49%;height:100%;left:auto;right:0;object-position:50% 32%;mask-image:linear-gradient(90deg,transparent,#000 33%);z-index:-2}
+#features .hero:before{background:linear-gradient(90deg,#0a091462,transparent 80%),linear-gradient(0deg,#08071255,transparent 55%)}
+#features .hero .filmTitle,#features .featureInfo,#features .featureAction{position:absolute;left:6%;padding:0;margin:0;letter-spacing:0;font-family:'Microsoft YaHei';color:white}
+#features .hero .filmTitle{font-size:clamp(22px,2.55vw,52px);line-height:1.23;max-width:54%;white-space:normal;bottom:41%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#features .featureInfo{top:17%;font-size:14px;opacity:.88}
+#features .featureAction{bottom:15%;font-size:14px;background:#ffffff26;border:1px solid #ffffff42;padding:8px 15px;border-radius:22px;backdrop-filter:blur(15px)}
+#features .hero:hover .featureAction{background:#fff;color:#18151e;text-shadow:none}
+.film img{transition:transform .35s ease}.film:hover img:not(.glow){transform:scale(1.045)}
+.viewing{overflow:hidden}
+.cinema{position:fixed;inset:0;box-sizing:border-box;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100vw;height:100vh;background:#101015;color:#faf9fc;overflow-x:hidden;overflow-y:auto;scrollbar-color:#4b4852 #101015;animation:appear .25s ease;color-scheme:dark}
+.cinema::backdrop{background:#101015}
+.cinema button{color:#eeedf2;background:#ffffff10;border:1px solid #ffffff0d;font-size:14px;border-radius:12px;padding:11px 18px;transition:background .2s ease}
+.cinema button:hover:not(:disabled){background:#ffffff27;color:white}
+.cinema button:disabled{opacity:.55;cursor:default}
+.scene{isolation:isolate;position:relative;overflow:hidden;padding:0 5.4vw 35px}
+.wash{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 29%;z-index:-3;filter:blur(34px) saturate(1.35);transform:scale(1.2)}
+.scene:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#101015 0%,#10101558 56%,#10101566),linear-gradient(90deg,#10101522,#10101588)}
+.sceneNav,.overview,.filmActions,.pickerHead,.playHead{display:flex;align-items:center}
+.sceneNav{justify-content:space-between;padding:24px 0 28px}.sceneNav b{font:700 22px 'Segoe UI';letter-spacing:-.8px}.sceneNav .exit,.filmActions button{border-radius:25px;background:#ffffff19}
+.overview{gap:4vw;max-width:1500px;margin:auto}
+.cover{flex:none;width:clamp(174px,18vw,315px);aspect-ratio:2/3;object-fit:cover;border-radius:18px;box-shadow:0 16px 46px #0006}
+.copy{max-width:780px;min-width:0;flex:1}
+.copy h1{margin:10px 0 15px;font:700 clamp(32px,3.7vw,72px)/1.2 'Microsoft YaHei';letter-spacing:-1px}
+.facts{font-size:15px;color:#ffe7c1;white-space:pre-wrap}
+.credits{font-size:14px;white-space:pre-line;color:#d3cfd5;line-height:1.9}
+.summary{font-size:15px;line-height:1.85;color:#f0edf1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;margin:14px 0 24px}
+.summary.full{display:block}
+.filmActions{gap:12px}.filmActions .start{background:linear-gradient(115deg,#ff715f,#fa3168);border:none;padding:14px 27px;font-weight:bold;color:white;box-shadow:0 8px 25px #f5376425}
+.filmActions .start:hover:not(:disabled){background:#ff587d}
+.picker{padding:0 5.4vw 80px;max-width:1800px;margin:auto}
+.pickerHead{justify-content:space-between;margin:18px 0 14px}.pickerHead h2{margin:0;font-size:20px}.notice,.pickerHead .order{font-size:13px;color:#bcb9c5}.pickerHead .order{background:none;border:none;padding:7px 0}
+.routes,.line,.episodes{display:flex;flex-wrap:wrap;gap:10px}.line:not(:empty){margin-top:12px}.routes{padding-bottom:22px;border-bottom:1px solid #ffffff14}
+.routes button{border-radius:24px}.cinema button.selected{background:#ff5c8224;color:#ff92ac;border-color:#ff759651}
+.episodes button{min-width:85px;max-width:100%;overflow-wrap:anywhere;padding:14px 22px}
+.cinema.watching{overflow:hidden}
+.theater{position:fixed;inset:0;background:#000;z-index:6}
+.playHead{height:65px;justify-content:space-between;padding:0 2vw;background:#101014}.playHead strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:63%}
+.playBody{height:calc(100vh - 65px);display:flex;align-items:center;justify-content:center;flex-direction:column}.playBody video{width:100%;height:100%;max-height:none;margin:0}
+@keyframes appear{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(max-width:920px){.sceneNav{padding:14px 0}.overview{gap:24px}.copy h1{font-size:30px}.summary{font-size:14px}.scene{padding-bottom:18px}#features .hero .filmTitle{font-size:21px}#features .featureAction{padding:5px 10px;font-size:12px;bottom:10%}#features .featureInfo{top:9%}}
+@media(prefers-reduced-motion:reduce){.cinema,#features .hero{animation:none}.film img{transition:none}}
+
+

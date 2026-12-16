@@ -31,9 +31,23 @@ struct CatalogTile: View {
     let source: SourceSite?
     @StateObject private var poster = PosterModel()
     private var requestID: URLRequest? { try? PosterRepository.makeRequest(address: video.poster, site: source) }
+    private var displayNote: String? {
+        let raw = video.remarks.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"评分[:：]?\s*(\d+(?:\.\d+)?)|^(\d+(?:\.\d+)?)\s*分$"#
+        let note: String
+        if let span = raw.range(of: pattern, options: .regularExpression),
+           let number = raw[span].range(of: #"\d+(?:\.\d+)?"#, options: .regularExpression) {
+            note = String(raw[number])
+        } else { note = raw }
+        return note.isEmpty || Double(note) == 0 ? nil : note
+    }
+    private var isScore: Bool {
+        guard let note = displayNote, let value = Double(note) else { return false }
+        return value > 0 && value <= 10
+    }
     var body: some View {
         NavigationLink { DetailView(summary: video, source: source) } label: {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 Rectangle().fill(Color.secondary.opacity(0.15))
                     .aspectRatio(2.0 / 3.0, contentMode: .fit)
                     .overlay {
@@ -44,10 +58,24 @@ struct CatalogTile: View {
                             }.frame(width: geometry.size.width, height: geometry.size.height).clipped()
                         }
                     }
+                    .overlay(alignment: .bottomLeading) {
+                        if let note = displayNote, !isScore {
+                            Text(note).font(.system(size: 11, weight: .medium)).lineLimit(2)
+                                .foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 4)
+                                .frame(maxWidth: .infinity, alignment: .leading).background(.black.opacity(0.68))
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if let note = displayNote, isScore {
+                            Text(note).font(.caption.weight(.medium)).foregroundStyle(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(.black.opacity(0.68), in: Capsule()).padding(5)
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
-                Text(video.name).font(.system(size: 14, weight: .medium)).lineLimit(1).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                Text(video.name).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                    .frame(maxWidth: .infinity).multilineTextAlignment(.center)
                 MediaBadgeRow(text: video.name + " " + video.remarks)
-                Text(video.remarks).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }.frame(maxWidth: .infinity).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("video-\(video.id)")
             .accessibilityValue(poster.image != nil ? "海报已加载" : (poster.failure.map { "海报加载失败：" + $0 } ?? "海报加载中"))

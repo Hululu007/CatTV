@@ -27,6 +27,7 @@ struct RootView: View {
     @EnvironmentObject var chrome: NavigationChrome
     @State private var selectedTab = 0
     @State private var search = ""
+    @State private var showFilters = false
     @State private var showSearch = false
     @State private var showLive = false
     var body: some View {
@@ -34,24 +35,6 @@ struct RootView: View {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 12) {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack {
-                                Button("首页") { library.load() }.buttonStyle(HomeCategoryStyle(selected: library.query.category == nil))
-                                ForEach(library.categories) { category in
-                                    Button(category.name) { library.load(category: category.id) }.buttonStyle(HomeCategoryStyle(selected: library.query.category == category.id))
-                                }
-                            }.padding(.horizontal, 16)
-                        }
-                        if let category = library.query.category {
-                            ForEach(library.filters[category] ?? []) { filter in
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack { Text(filter.name); ForEach(filter.value) { option in
-                                        Button(option.n) { library.selectFilter(key: filter.key, value: option.v) }
-                                            .buttonStyle(.bordered).tint(library.query.filters[filter.key] == option.v ? .accentColor : .secondary)
-                                    } }.padding(.horizontal, 16)
-                                }
-                            }
-                        }
                         if library.busy { ProgressView().padding() }
                         if library.configuration == nil {
                             Text("请在设置的配置中心导入你的影视源配置").foregroundStyle(.secondary).padding(24)
@@ -69,6 +52,25 @@ struct RootView: View {
                         if library.canLoadMore { Button("加载更多") { library.loadMore() }.disabled(library.busy).padding() }
                         Color.clear.frame(height: 100)
                     }
+                }.safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        Divider()
+                        HStack(spacing: 0) {
+                            categoryTabs
+                            if let id = library.query.category, !(library.filters[id] ?? []).isEmpty {
+                                Button { showFilters = true } label: {
+                                    Image(systemName: "line.3.horizontal.decrease").frame(width: 44, height: 44)
+                                }.accessibilityLabel("筛选")
+                            }
+                        }
+                        Divider()
+                    }.background(Color(uiColor: .systemBackground))
+                }.sheet(isPresented: $showFilters) {
+                    NavigationStack {
+                        ScrollView { filterOptions.padding(.vertical) }
+                            .navigationTitle("筛选").navigationBarTitleDisplayMode(.inline)
+                            .toolbar { Button("完成") { showFilters = false } }
+                    }.presentationDetents([.medium, .large])
                 }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarLeading) { sourceSelector }
@@ -86,6 +88,28 @@ struct RootView: View {
         }.overlay(alignment: .bottom) {
             if !chrome.detailVisible { FloatingNavigation(selection: $selectedTab) { showLive = true } }
         }.sheet(isPresented: $showLive) { LiveView() }
+    }
+    private var categoryTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                Button("首页") { library.load() }.buttonStyle(HomeCategoryStyle(selected: library.query.category == nil))
+                                ForEach(library.categories) { category in
+                                    Button(category.name) { library.load(category: category.id) }.buttonStyle(HomeCategoryStyle(selected: library.query.category == category.id))
+                                }
+                            }.padding(.horizontal, 16)
+                        }
+    }
+    @ViewBuilder private var filterOptions: some View {
+        if let category = library.query.category {
+                            ForEach(library.filters[category] ?? []) { filter in
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack { Text(filter.name); ForEach(filter.value) { option in
+                                        Button(option.n) { library.selectFilter(key: filter.key, value: option.v) }
+                                            .buttonStyle(.bordered).tint(library.query.filters[filter.key] == option.v ? .accentColor : .secondary)
+                                    } }.padding(.horizontal, 16)
+                                }
+                            }
+                        }
     }
     private var sourceSelector: some View {
         Group {

@@ -21,6 +21,25 @@ final class PlaybackModel: ObservableObject {
         guard expected == token, player.currentItem != nil else { throw SourceError.invalidConfiguration("播放内容已经切换，请重新导入字幕") }
         setSubtitles(cues, name: url.lastPathComponent)
     }
+    static let speeds: [Float] = [0.75, 1, 1.25, 1.5, 1.75, 2, 3]
+    @Published private(set) var selectedSpeed: Float = 1
+    private var speedKey: String? {
+        guard !isLive, let source, let video else { return nil }
+        return "CatTV.speed." + LibraryIdentity.video(source: source, videoID: video.id)
+    }
+    func selectSpeed(_ speed: Float) {
+        guard let speedKey, Self.speeds.contains(speed) else { return }
+        let playing = player.timeControlStatus != .paused
+        selectedSpeed = speed
+        player.defaultRate = speed
+        if playing { player.rate = speed }
+        UserDefaults.standard.set(speed, forKey: speedKey)
+    }
+    private func restoreSpeed() {
+        let saved = speedKey.map { UserDefaults.standard.float(forKey: $0) } ?? 1
+        selectedSpeed = Self.speeds.contains(saved) ? saved : 1
+        player.defaultRate = selectedSpeed
+    }
     let player = AVPlayer()
     let sniffer = WebMediaSniffer()
     @Published private(set) var failure: String?
@@ -114,6 +133,7 @@ final class PlaybackModel: ObservableObject {
         self.video = video; self.source = source; self.line = line
         selectedParser = parser
         self.isLive = isLive
+        restoreSpeed()
         loadSkipSettings()
         self.resume = resume; onProgress = progress
         title = video.name

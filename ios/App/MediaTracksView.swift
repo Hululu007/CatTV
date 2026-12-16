@@ -53,6 +53,13 @@ struct MediaTracksView: View {
             List {
                 if model.loading { ProgressView("正在读取媒体轨道") }
                 if let failure = model.failure { Text(failure).foregroundStyle(.secondary) }
+                if !playback.isLive {
+                    Picker("播放倍速", selection: Binding(get: { playback.selectedSpeed }, set: playback.selectSpeed)) {
+                        ForEach(PlaybackModel.speeds, id: \.self) { speed in
+                            Text(String(format: "%g×", Double(speed))).tag(speed)
+                        }
+                    }
+                }
                 PlaybackSkipView()
                 ExternalSubtitleSettings()
                 Section("音轨") {

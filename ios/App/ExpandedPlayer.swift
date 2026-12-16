@@ -12,6 +12,10 @@ struct ExpandedPlayer: View {
     @State private var episodes = false
     @State private var preview: Double?
     @State private var dragOrigin: Double?
+    @State private var direction: PlayerDrag?
+    @State private var level: Double?
+    @State private var originalBrightness: CGFloat?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var interaction = UUID()
 
     var body: some View {
@@ -27,7 +31,7 @@ struct ExpandedPlayer: View {
                         if !locked { playback.toggle(); reveal() }
                     }
                     .onTapGesture { if controls { controls = false } else { reveal() } }
-                    .gesture(seekGesture(width: geometry.size.width))
+                    .gesture(playerGesture(size: geometry.size))
                     .simultaneousGesture(LongPressGesture(minimumDuration: 0.45, maximumDistance: 12)
                         .sequenced(before: DragGesture(minimumDistance: 0))
                         .updating($holding) { phase, state, _ in
@@ -39,6 +43,12 @@ struct ExpandedPlayer: View {
                     .padding().background(.black.opacity(0.65), in: Capsule())
             }
             if playback.resolving { ProgressView().tint(.white) }
+            if let level, let direction {
+                Label((direction == .brightness ? "亮度 " : "播放音量 ") + "\(Int((level * 100).rounded()))%",
+                      systemImage: direction == .brightness ? "sun.max.fill" : (level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill"))
+                    .monospacedDigit().padding().background(.ultraThinMaterial, in: Capsule())
+                    .environment(\.colorScheme, .dark).allowsHitTesting(false)
+            }
             if let preview {
                 Text(clock(preview)).monospacedDigit().padding().background(.black.opacity(0.65), in: Capsule())
             }
@@ -58,7 +68,8 @@ struct ExpandedPlayer: View {
         .onChange(of: holding) { active in
             playback.setTemporarySpeed(active && !locked)
         }
-        .onDisappear { playback.setTemporarySpeed(false) }
+        .onDisappear { playback.setTemporarySpeed(false); resetDisplay() }
+        .onChange(of: scenePhase) { if $0 != .active { resetDisplay() } }
         .onChange(of: playback.activeLineID) { if $0 == nil { dismiss() } }
         .onChange(of: playback.isPlaying) { _ in reveal() }
         .onChange(of: episodes) { _ in reveal() }
@@ -72,20 +83,46 @@ struct ExpandedPlayer: View {
 
     private func reveal() { controls = true; interaction = UUID() }
 
-    private func seekGesture(width: CGFloat) -> some Gesture {
+    private func resetDisplay() {
+        if let originalBrightness { UIScreen.main.brightness = originalBrightness }
+        originalBrightness = nil
+        clearDrag()
+    }
+
+    private func clearDrag() {
+        direction = nil
+        level = nil
+        dragOrigin = nil
+        preview = nil
+    }
+
+    private func playerGesture(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 16)
             .onChanged { gesture in
-                guard !locked, !holding, playback.durationSeconds > 0,
-                      abs(gesture.translation.width) > abs(gesture.translation.height) else { return }
+                guard !locked, !holding, scenePhase == .active else { return }
+                let mode = direction ?? PlayerDrag(startX: gesture.startLocation.x, width: size.width,
+                                                    dx: gesture.translation.width, dy: gesture.translation.height)
+                direction = mode
+                if mode != .seek {
+                    let origin = dragOrigin ?? (mode == .brightness ? Double(UIScreen.main.brightness) : Double(playback.player.volume))
+                    dragOrigin = origin
+                    let value = mode.level(initial: origin, dy: gesture.translation.height, height: size.height)
+                    level = value
+                    if mode == .brightness {
+                        if originalBrightness == nil { originalBrightness = UIScreen.main.brightness }
+                        UIScreen.main.brightness = CGFloat(value)
+                    } else { playback.player.volume = Float(value) }
+                    return
+                }
+                guard playback.durationSeconds > 0 else { return }
                 let origin = dragOrigin ?? playback.elapsedSeconds
                 dragOrigin = origin
-                let delta = Double(gesture.translation.width / max(1, width)) * min(180, playback.durationSeconds)
+                let delta = Double(gesture.translation.width / max(1, size.width)) * min(180, playback.durationSeconds)
                 preview = min(playback.durationSeconds, max(0, origin + delta))
             }
             .onEnded { _ in
                 if let preview { playback.seek(seconds: preview); reveal() }
-                dragOrigin = nil
-                preview = nil
+                clearDrag()
             }
     }
 

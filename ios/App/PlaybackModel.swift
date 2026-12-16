@@ -146,7 +146,7 @@ final class PlaybackModel: ObservableObject {
         }
         installRemoteCommands()
     }
-    func start(video: Video, source: SourceSite, line: PlaybackLine, episode: Episode, parser: ParserEndpoint? = nil, isLive: Bool = false, resume: @escaping (Episode) -> Double, progress: @escaping (Episode, Double) -> Void) {
+    func start(video: Video, source: SourceSite, line: PlaybackLine, episode: Episode, parser: ParserEndpoint? = nil, isLive: Bool = false, resume: @escaping (Episode) -> Double, progress: @escaping (Episode, Double) -> Void, inheritedPosition: Double? = nil) {
         saveProgress()
         player.pause()
         if let timeObserver { player.removeTimeObserver(timeObserver); self.timeObserver = nil }
@@ -163,9 +163,9 @@ final class PlaybackModel: ObservableObject {
         title = video.name
         activeLineID = line.id
         clearSubtitles()
-        open(episode)
+        open(episode, inheritedPosition: inheritedPosition)
     }
-    private func open(_ episode: Episode) {
+    private func open(_ episode: Episode, inheritedPosition: Double? = nil) {
         if currentEpisode?.id != episode.id { clearSubtitles() }
         task?.cancel()
         token = UUID()
@@ -192,7 +192,7 @@ final class PlaybackModel: ObservableObject {
                 }
                 guard !Task.isCancelled, token == expected else { await nextProxy?.stop(); return }
                 if nextProxy != nil && useLANProxy && !allowLANProxy { await nextProxy?.stop(); throw CancellationError() }
-                do { try play(url: url, episode: episode, position: resume?(episode) ?? 0) }
+                do { try play(url: url, episode: episode, position: inheritedPosition ?? resume?(episode) ?? 0) }
                 catch { await nextProxy?.stop(); throw error }
                 usingLANProxy = nextProxy != nil && useLANProxy
                 player.allowsExternalPlayback = nextProxy == nil || useLANProxy
@@ -260,6 +260,23 @@ final class PlaybackModel: ObservableObject {
         }
         player.play()
         updateNowPlaying()
+    }
+    var playbackLines: [PlaybackLine] { video?.lines ?? [] }
+    var durationSeconds: Double {
+        guard let duration = player.currentItem?.duration.seconds, duration.isFinite, duration > 0 else { return 0 }
+        return duration
+    }
+    func seek(seconds: Double) {
+        guard !isLive, !resolving, seconds.isFinite, durationSeconds > 0 else { return }
+        let target = min(durationSeconds, max(0, seconds))
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+    func choose(line: PlaybackLine, episode: Episode) {
+        guard !isLive, let source, let video, let resume, let onProgress else { return }
+        let switching = activeLineID != line.id && currentEpisode?.name == episode.name
+        let position = player.currentTime().seconds
+        start(video: video, source: source, line: line, episode: episode, parser: selectedParser,
+              resume: resume, progress: onProgress, inheritedPosition: switching && position.isFinite ? position : nil)
     }
     func advance(_ direction: Int) {
         guard !isLive else { return }
@@ -368,10 +385,12 @@ struct PlayerHost: UIViewControllerRepresentable {
     var subtitles: [SubtitleCue] = []
     var subtitleOffset = 0.0
     var videoGravity: AVLayerVideoGravity = .resizeAspect
+    var systemControls = true
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
+        controller.showsPlaybackControls = systemControls
         controller.allowsPictureInPicturePlayback = true
         controller.canStartPictureInPictureAutomaticallyFromInline = true
         controller.updatesNowPlayingInfoCenter = false

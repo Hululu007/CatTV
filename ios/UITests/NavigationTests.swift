@@ -69,6 +69,23 @@ final class NavigationTests: XCTestCase {
         let playbackResult = XCTWaiter.wait(for: [advances], timeout: 30)
         capture(app, name: "web-parser-proxy-native-playback-ci-fixture")
         XCTAssertEqual(playbackResult, .completed, "Playback state: \(app.debugDescription)")
+        app.buttons["全屏播放"].tap()
+        let picker = app.buttons["全屏选集"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 15))
+        picker.tap()
+        let backup = app.buttons["expanded-line-1"]
+        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        backup.tap()
+        app.buttons["expanded-episode-1"].tap()
+        let title = app.staticTexts["expanded-title"]
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "Episode 2"), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 40), .completed)
+        capture(app, name: "expanded-backup-episode")
+        let exitPlayer = app.buttons["退出全屏"]
+        if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        exitPlayer.tap()
+        let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
+        XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 30), .completed)
         app.buttons["播放设置"].tap()
         let intro = app.steppers["skip-intro"]
         XCTAssertTrue(intro.waitForExistence(timeout: 5))

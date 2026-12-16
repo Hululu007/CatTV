@@ -196,13 +196,31 @@ struct DetailView: View {
     @State private var video: Video?
     @State private var lineIndex = 0
     @State private var selectedParser: ParserEndpoint?
+    @State private var expanded = false
     @State private var showMediaTracks = false
     @EnvironmentObject var chrome: NavigationChrome
     @State private var navigationID = UUID()
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                PlayerHost(player: playback.player, subtitles: playback.subtitleCues, subtitleOffset: playback.subtitleOffset, videoGravity: playback.screenScale.gravity).frame(height: 220).background(.black)
+                ZStack(alignment: .topTrailing) {
+                    Color.black
+                    if !expanded {
+                        PlayerHost(player: playback.player, subtitles: playback.subtitleCues,
+                                   subtitleOffset: playback.subtitleOffset, videoGravity: playback.screenScale.gravity)
+                    }
+                    if playback.activeLineID != nil && !playback.isLive {
+                        Button { expanded = true } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .foregroundStyle(.white).frame(width: 44, height: 44)
+                                .background(.black.opacity(0.45), in: Circle())
+                        }.accessibilityLabel("全屏播放").padding(6)
+                    }
+                }.frame(height: 220)
+                .fullScreenCover(isPresented: $expanded) { ExpandedPlayer() }
+                .onChange(of: playback.activeLineID) { id in
+                    if let id, !playback.isLive { lineIndex = id }
+                }
                 if playback.resolving { ProgressView("正在解析播放地址") }
                 Text("播放进度：\(Int(playback.elapsedSeconds))秒").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("playback-progress")
                 VStack(alignment: .leading, spacing: 8) {

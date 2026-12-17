@@ -99,6 +99,24 @@ public actor CatalogRepository {
     private var extensionCache: [String: String] = [:]
     public init(session: URLSession = .shared) { self.session = session }
     public func request(site: SourceSite, parameters: [String: String] = [:]) async throws -> CatalogResponse {
+        if let url = site.biliCategories {
+            var classes: [[String: String]] = []
+            if parameters["wd"] == nil && parameters["t"] == nil {
+                let data = try await transfer(URLRequest(url: url, timeoutInterval: 12))
+                classes = try BiliCatalog.categories(data)
+            }
+            guard let word = parameters["wd"] ?? parameters["t"] ?? classes.first?["type_id"],
+                  let address = BiliCatalog.search(word, page: Int(parameters["pg"] ?? "") ?? 1)
+            else { throw SourceError.invalidConfiguration("哔哩哔哩分类为空") }
+            var request = URLRequest(url: address, timeoutInterval: 12)
+            request.setValue("https://search.bilibili.com/", forHTTPHeaderField: "Referer")
+            do {
+                return try BiliCatalog.decode(await transfer(request), categories: classes)
+            } catch {
+                guard !classes.isEmpty, !Task.isCancelled else { throw error }
+                return try BiliCatalog.decode(nil, categories: classes)
+            }
+        }
         if site.isDouban {
             let data = try await transfer(DoubanCatalog.request(parameters))
             return try DoubanCatalog.decode(data, detail: parameters["ids"])

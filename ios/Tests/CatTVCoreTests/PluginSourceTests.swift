@@ -2,11 +2,26 @@ import XCTest
 @testable import CatTVCore
 
 final class PluginSourceTests: XCTestCase {
+    func testBiliCategoriesAndOfficialPlayer() throws {
+        let data = Data(#"{"class":[{"type_id":"word","type_name":"category"}]}"#.utf8)
+        let categories = try BiliCatalog.categories(data)
+        let result = Data(#"{"code":0,"data":{"numPages":2,"result":[{"bvid":"BV1234567890","title":"<em>Title</em>","pic":"//example.invalid/img"}]}}"#.utf8)
+        let page = try BiliCatalog.decode(result, categories: categories)
+        XCTAssertEqual(page.categories.first?.id, "word")
+        XCTAssertEqual(page.videos.first?.name, "Title")
+        XCTAssertEqual(BiliCatalog.player("BV1234567890")?.host, "player.bilibili.com")
+        XCTAssertNil(BiliCatalog.player("BV1234567890&other"))
+        XCTAssertThrowsError(try BiliCatalog.decode(Data(#"{"code":-1}"#.utf8), categories: []))
+    }
     func testChartIsNotCountedAsFullPlayback() throws {
-        let sites = (0..<97).map { ["key": String($0), "type": "3", "api": $0 < 2 ? "csp_NewDouBanGuard" : "csp_Other"] }
+        var sites: [[String: Any]] = (0..<90).map { ["key": String($0), "type": "3", "api": $0 < 2 ? "csp_NewDouBanGuard" : "csp_Other"] }
+        for key in 90..<97 {
+            sites.append(["key": String(key), "type": 3, "api": "csp_BiliGuard", "ext": ["json": "https://example.invalid/file"]])
+        }
         let config = try SourceConfiguration.decode(JSONSerialization.data(withJSONObject: ["sites": sites]))
         XCTAssertTrue(config.sites.filter(\.canLoadCatalog).isEmpty)
         XCTAssertEqual(config.sites.filter(\.isDouban).count, 2)
+        XCTAssertEqual(config.sites.filter(\.nativePlugin).count, 9)
         let list = Data(#"{"subject_collection_items":[{"id":"22","title":"Test","type":"tv","pic":{"large":"poster"}}],"total":21}"#.utf8)
         let page = try DoubanCatalog.decode(list, detail: nil)
         XCTAssertEqual(page.videos.first?.id, "tv:22")

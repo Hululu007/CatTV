@@ -1,6 +1,24 @@
 import SwiftUI
 import CatTVCore
 import UniformTypeIdentifiers
+import WebKit
+
+private struct OfficialBiliPlayer: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.load(URLRequest(url: url))
+        return web
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+    static func dismantleUIView(_ view: WKWebView, coordinator: ()) {
+        view.stopLoading()
+        view.pauseAllMediaPlayback(completionHandler: nil)
+    }
+}
 
 @main
 struct CatTVApp: App {
@@ -45,6 +63,11 @@ struct RootView: View {
                     VStack(spacing: 12) {
                         if library.site?.isDouban == true {
                             Text("豆瓣榜单 · 仅提供资料和预告片").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if library.site?.biliCategories != nil, !library.busy, library.videos.isEmpty,
+                           let word = library.query.category ?? library.categories.first?.id,
+                           let url = BiliCatalog.search(word, web: true) {
+                            Link("未获取视频列表，前往哔哩哔哩查看", destination: url)
                         }
                         if library.busy { ProgressView().padding() }
                         if library.configuration == nil {
@@ -153,7 +176,16 @@ struct RootView: View {
     private var sourceSelector: some View {
         Group {
             if let configuration = library.configuration, !configuration.sites.isEmpty {
-                Menu { ForEach(configuration.sites) { site in Button(site.name) { library.select(site) } } } label: { sourceLabel(library.site?.name ?? "选择影视源") }
+                Menu {
+                    ForEach(configuration.sites.filter { $0.canLoadCatalog || $0.nativePlugin }) { site in
+                        Button(site.isDouban ? "豆瓣榜单 · " + site.name : site.name) { library.select(site) }
+                    }
+                    Menu("其他插件与诊断") {
+                        ForEach(configuration.sites.filter { !$0.canLoadCatalog && !$0.nativePlugin }) { site in
+                            Button(site.name) { library.select(site) }
+                        }
+                    }
+                } label: { sourceLabel(library.site?.isDouban == true ? "豆瓣榜单" : (library.site?.name ?? "选择影视源")) }
             } else { Button { selectedTab = 3 } label: { sourceLabel("配置中心") } }
         }
     }
@@ -270,6 +302,13 @@ struct DetailView: View {
     @State private var navigationID = UUID()
     @AppStorage("CatTV.layout") private var mode = "auto"
     @ViewBuilder private func playerPane(height: CGFloat) -> some View {
+        if source?.biliCategories != nil, let url = BiliCatalog.player(summary.id) {
+            OfficialBiliPlayer(url: url).id(url).frame(height: height).onAppear { playback.stop() }
+        } else {
+            nativePlayer(height: height)
+        }
+    }
+    @ViewBuilder private func nativePlayer(height: CGFloat) -> some View {
         ZStack(alignment: .topTrailing) {
             Color.black
             if !expanded {
@@ -308,6 +347,11 @@ struct DetailView: View {
             if let source {
                 Button(userLibrary.isFollowing(source: source, video: video) ? "取消追剧" : "追剧") { userLibrary.toggleFollowing(source: source, video: video) }
             }
+            if source?.biliCategories != nil {
+                if BiliCatalog.player(video.id) != nil, let page = URL(string: "https://www.bilibili.com/video/\(video.id)") {
+                    Link("在哔哩哔哩打开", destination: page)
+                }
+            } else {
             if source?.isDouban == true {
                 if video.lines.isEmpty { Text("暂无预告片").foregroundStyle(.secondary) }
                 if let id = video.id.split(separator: ":").last, id.allSatisfy(\.isNumber),
@@ -349,6 +393,7 @@ struct DetailView: View {
             }.buttonStyle(.bordered)
             Button("播放设置") { showMediaTracks = true }
             StopTimerButton()
+            }
         }
     }
     var body: some View {

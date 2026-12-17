@@ -32,6 +32,7 @@ final class LibraryModel: ObservableObject {
     private let catalog = CatalogRepository()
     var searchSites: [SourceSite] {
         var result = configuration?.sites.filter(\.canLoadCatalog) ?? []
+        if let bili = configuration?.sites.first(where: { $0.biliCategories != nil }) { result.append(bili) }
         if var chart = configuration?.sites.first(where: \.isDouban) {
             chart.searchable = .number(1)
             chart.name = "豆瓣榜单（资料与预告片）"
@@ -101,8 +102,10 @@ final class LibraryModel: ObservableObject {
         let total = configuration?.sites.count ?? 0
         let usable = configuration?.sites.filter(\.canLoadCatalog).count ?? 0
         let live = configuration?.lives?.count ?? 0
-        if usable == 0 && site?.isDouban == true {
-            importMessage = "已保存 · 点播 \(total) 个，正片直连接口 0 个 · 直播 \(live) 个\n已启用豆瓣榜单和预告片，安卓插件仍需适配。"
+        if usable == 0 && site?.nativePlugin == true {
+            let charts = configuration?.sites.filter(\.isDouban).count ?? 0
+            let bili = configuration?.sites.filter { $0.biliCategories != nil }.count ?? 0
+            importMessage = "已保存 · 点播 \(total) 个 · 直播 \(live) 个\n豆瓣榜单 \(charts) 个 · 哔哩分类 \(bili) 个 · 其他未适配 \(total - charts - bili) 个\n未找到正片直连接口。"
         } else if usable > 0 || !busy {
             importMessage = "已保存 · 点播 \(total) 个，支持 \(usable) 个 · 直播 \(live) 个" + (total > usable ? "\n部分站点依赖插件或缺少可用的 HTTP 接口，已保留配置。" : "")
         }
@@ -154,7 +157,7 @@ final class LibraryModel: ObservableObject {
     private func restoreSource() {
         pluginToInspect = nil
         let key = collection.active.flatMap { collection.sourceKeys[$0.id.uuidString] }?.trimmingCharacters(in: .whitespacesAndNewlines)
-        site = configuration?.sites.first(where: { $0.key == key && ($0.canLoadCatalog || $0.isDouban) }) ?? configuration?.sites.first(where: \.canLoadCatalog)
+        site = configuration?.sites.first(where: { $0.key == key && ($0.canLoadCatalog || $0.nativePlugin) }) ?? configuration?.sites.first(where: \.canLoadCatalog)
     }
     private func resetAndLoad() { categories = []; filters = [:]; query = CatalogQuery(); load() }
     func select(_ selected: SourceSite?) {
@@ -163,11 +166,11 @@ final class LibraryModel: ObservableObject {
             resetAndLoad()
             return
         }
-        if selected.type == 3 && !selected.isDouban {
+        if selected.type == 3 && !selected.nativePlugin {
             pluginToInspect = selected
             return
         }
-        guard selected.canLoadCatalog || selected.isDouban else {
+        guard selected.canLoadCatalog || selected.nativePlugin else {
             error = "该站点类型为 \(selected.type)，当前 iOS 版无法直接加载。请改选 XML、JSON 或兼容的扩展接口。"
             return
         }
@@ -197,9 +200,9 @@ final class LibraryModel: ObservableObject {
         fetch(append: true)
     }
     private func showChartIfAvailable() {
-        guard let chart = configuration?.sites.first(where: \.isDouban) else { return }
+        guard let chart = configuration?.sites.first(where: \.isDouban) ?? configuration?.sites.first(where: \.nativePlugin) else { return }
         site = chart
-        importMessage = "没有可直连的正片接口，已启用豆瓣榜单和预告片。"
+        importMessage = chart.isDouban ? "没有可直连的正片接口，已启用豆瓣榜单和预告片。" : "已启用哔哩哔哩分类。"
         load()
     }
     private func discover(token: UUID) {
@@ -299,6 +302,7 @@ final class LibraryModel: ObservableObject {
     }
     func detail(_ video: Video, source: SourceSite?) async throws -> Video {
         guard let site = source ?? site else { throw SourceError.invalidConfiguration("请先选择影视源") }
+        if site.biliCategories != nil { return video }
         let response = try await catalog.request(site: site, query: CatalogQuery(ids: video.id))
         guard let detail = response.videos.first else { throw SourceError.invalidConfiguration("影视源未返回详情") }
         return detail

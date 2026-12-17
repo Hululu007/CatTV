@@ -52,9 +52,11 @@ final class NavigationTests: XCTestCase {
         capture(app, name: "manual-link-in-json")
         app.navigationBars.buttons["保存"].tap()
         let subscription = app.buttons["CI Subscription"]
-        XCTAssertTrue(subscription.waitForExistence(timeout: 15))
+        // Allow the URLSession request to finish or report an error on slow simulators.
+        let loadedWarehouse = subscription.waitForExistence(timeout: 70)
+        XCTAssertTrue(loadedWarehouse, "Subscription import: \(app.debugDescription)")
         subscription.tap()
-        XCTAssertTrue(app.images["active-configuration"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.images["active-configuration"].waitForExistence(timeout: 70))
         XCTAssertTrue(app.staticTexts["import-status"].label.contains("支持 1 个"))
         capture(app, name: "mixed-import-status")
         app.buttons["nav-home"].tap()

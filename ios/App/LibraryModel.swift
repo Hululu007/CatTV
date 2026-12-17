@@ -1,6 +1,15 @@
 import SwiftUI
 import CatTVCore
 
+private final class ProbeDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 @MainActor
 final class LibraryModel: ObservableObject {
     @Published private(set) var configuration: SourceConfiguration?
@@ -83,7 +92,9 @@ final class LibraryModel: ObservableObject {
         let total = configuration?.sites.count ?? 0
         let usable = configuration?.sites.filter(\.canLoadCatalog).count ?? 0
         let live = configuration?.lives?.count ?? 0
-        importMessage = "已保存 · 点播 \(total) 个，支持 \(usable) 个 · 直播 \(live) 个" + (total > usable ? "\n部分站点依赖插件或缺少可用的 HTTP 接口，已保留配置。" : "")
+        if usable > 0 || !busy {
+            importMessage = "已保存 · 点播 \(total) 个，支持 \(usable) 个 · 直播 \(live) 个" + (total > usable ? "\n部分站点依赖插件或缺少可用的 HTTP 接口，已保留配置。" : "")
+        }
     }
     func importFile(_ url: URL) async {
         guard !importing else { return }
@@ -130,12 +141,17 @@ final class LibraryModel: ObservableObject {
         restoreSource()
     }
     private func restoreSource() {
+        pluginToInspect = nil
         let key = collection.active.flatMap { collection.sourceKeys[$0.id.uuidString] }?.trimmingCharacters(in: .whitespacesAndNewlines)
         site = configuration?.sites.first(where: { $0.key == key && $0.canLoadCatalog }) ?? configuration?.sites.first(where: \.canLoadCatalog)
     }
     private func resetAndLoad() { categories = []; filters = [:]; query = CatalogQuery(); load() }
     func select(_ selected: SourceSite?) {
         guard let selected else { return }
+        if selected.key == site?.key, selected.canLoadCatalog {
+            resetAndLoad()
+            return
+        }
         if selected.type == 3 {
             pluginToInspect = selected
             return
@@ -169,13 +185,74 @@ final class LibraryModel: ObservableObject {
         query.page += 1
         fetch(append: true)
     }
+    private func discover(token: UUID) {
+        busy = false
+        guard let origin = collection.active?.origin, let config = configuration else { return }
+        let checks = config.automaticChecks(origin: origin)
+        guard !checks.isEmpty else { return }
+        busy = true
+        importMessage = "配置已保存，正在自动检测同源接口…"
+        requestTask = Task {
+            let settings = URLSessionConfiguration.ephemeral
+            settings.timeoutIntervalForRequest = 5
+            settings.timeoutIntervalForResource = 8
+            settings.httpShouldSetCookies = false
+            let session = URLSession(configuration: settings, delegate: ProbeDelegate(), delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            let repository = ConfigurationRepository(session: session)
+            let probe = CatalogRepository(session: session)
+            let deadline = ContinuousClock.now + .seconds(15)
+            for check in checks {
+                guard !Task.isCancelled, requestID == token else { return }
+                if ContinuousClock.now >= deadline { break }
+                do {
+                    let data = try await repository.loadData(from: check.url)
+                    let result = try ConfigurationImport.prepare(data, origin: check.url)
+                    guard result.choices.isEmpty else { continue }
+                    let nested = try SourceConfiguration.decode(result.data, baseURL: check.url)
+                    for var candidate in nested.sites.prefix(8) {
+                        guard !Task.isCancelled, requestID == token else { return }
+                        guard ContinuousClock.now < deadline, [0, 1].contains(candidate.type),
+                              let url = URL(string: candidate.api),
+                              SourceConfiguration.sameServer(url, as: origin) else { continue }
+                        let originalTimeout = candidate.timeout
+                        candidate.timeout = 5
+                        guard let page = try? await probe.request(site: candidate, query: CatalogQuery()),
+                              !page.categories.isEmpty || !page.videos.isEmpty else { continue }
+                        guard !Task.isCancelled, requestID == token,
+                              let index = config.sites.firstIndex(where: { $0.key == check.site.key }) else { return }
+                        candidate.key = check.site.key
+                        candidate.name = check.site.name
+                        candidate.timeout = originalTimeout
+                        var resolved = config
+                        resolved.sites[index] = candidate
+                        resolved.lives = config.lives ?? nested.lives
+                        resolved.parses = config.parses ?? nested.parses
+                        configuration = resolved
+                        site = candidate
+                        categories = page.categories
+                        filters = page.filters
+                        var seen = Set<String>()
+                        videos = page.videos.filter { seen.insert($0.id).inserted }
+                        canLoadMore = (page.pageCount ?? 1) > 1
+                        importMessage = "已自动连接「\(candidate.name)」，原配置已保留。"
+                        busy = false
+                        return
+                    }
+                } catch { continue }
+            }
+            guard !Task.isCancelled, requestID == token else { return }
+            importMessage = "已保存，自动检测未找到可用接口。可在首页查看站点依赖。"
+            busy = false
+        }
+    }
     private func fetch(append: Bool) {
         catalogFailure = nil
         requestTask?.cancel()
         let token = UUID()
         requestID = token
         if !append { videos = []; canLoadMore = false }
-        guard let site else { busy = false; return }
+        guard let site else { discover(token: token); return }
         let requested = query
         busy = true
         requestTask = Task {

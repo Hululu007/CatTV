@@ -48,6 +48,8 @@ struct RootView: View {
                             Button("前往配置中心导入影视源") { selectedTab = 3 }.padding(24)
                         } else if library.configuration?.sites.isEmpty == true {
                             Text("当前配置为直播源，请打开直播").foregroundStyle(.secondary).padding(24)
+                        } else if library.site == nil && library.busy {
+                            Text("正在自动检测同源点播接口…").foregroundStyle(.secondary)
                         } else if library.site == nil {
                             Text("配置已保存，暂未找到可直接加载的点播接口。点选站点查看插件类型和可用地址。").foregroundStyle(.secondary).padding(.horizontal, 24)
                             ForEach(library.configuration?.sites ?? []) { site in

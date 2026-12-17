@@ -211,13 +211,7 @@ final class NavigationTests: XCTestCase {
         app.navigationBars.buttons["保存"].tap()
         XCTAssertTrue(app.images["active-configuration"].waitForExistence(timeout: 20))
         app.buttons["nav-home"].tap()
-        let plugin = app.buttons["plugin-site-plugin"]
-        XCTAssertTrue(plugin.waitForExistence(timeout: 15))
-        plugin.tap()
-        let check = app.buttons["plugin-check-0"]
-        XCTAssertTrue(check.waitForExistence(timeout: 15))
-        capture(app, name: "ipad-plugin-diagnostics")
-        check.tap()
+        // The plugin's same-origin config must resolve without a user tap.
         let tile = app.buttons["video-fixture-1"]
         XCTAssertTrue(tile.waitForExistence(timeout: 20))
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "海报已加载"), object: tile)

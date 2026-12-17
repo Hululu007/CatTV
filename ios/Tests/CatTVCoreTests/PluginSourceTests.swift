@@ -2,6 +2,21 @@ import XCTest
 import CatTVCore
 
 final class PluginSourceTests: XCTestCase {
+    func testAutomaticChecksStayOnOriginalServer() throws {
+        let data = Data(#"""
+        {"sites":[
+            {"key":"a","api":"csp_Test","type":3,"ext":"./config.json"},
+            {"key":"b","api":"csp_Test","type":3,"ext":"./config.json"},
+            {"key":"c","api":"csp_Test","type":3,"ext":"https://other.invalid/config.json"},
+            {"key":"d","api":"csp_Test","type":3,"ext":"http://example.invalid/config.json"},
+            {"key":"e","api":"csp_Test","type":3,"ext":"https://example.invalid:123/api"},
+            {"key":"f","api":"./loader.js","type":3,"ext":"./api"}
+        ]}
+        """#.utf8)
+        let base = try XCTUnwrap(URL(string: "https://example.invalid/sub/source.json"))
+        let checks = try SourceConfiguration.decode(data).automaticChecks(origin: base)
+        XCTAssertEqual(checks.map { $0.url.path }, ["/sub/config.json", "/sub/api"])
+    }
     func testNativeRoutesInTypeThreeConfigurations() throws {
         let data = Data(#"""
         {"sites":[

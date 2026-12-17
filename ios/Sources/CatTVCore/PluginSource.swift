@@ -1,5 +1,29 @@
 import Foundation
 
+public extension SourceConfiguration {
+    static func sameServer(_ url: URL, as origin: URL) -> Bool {
+        url.scheme?.lowercased() == origin.scheme?.lowercased() &&
+        url.host?.lowercased() == origin.host?.lowercased() &&
+        url.port == origin.port && url.user == nil && url.password == nil
+    }
+
+    func automaticChecks(origin: URL) -> [(site: SourceSite, url: URL)] {
+        guard !sites.contains(where: \.canLoadCatalog) else { return [] }
+        var seen = Set<URL>()
+        var checks: [(SourceSite, URL)] = []
+        for site in sites where site.type == 3 {
+            for url in site.endpointCandidates(baseURL: origin) {
+                guard Self.sameServer(url, as: origin), seen.insert(url).inserted,
+                      ["json", "xml", "txt"].contains(url.pathExtension.lowercased()) ||
+                      url.path.lowercased().split(separator: "/").contains("api") else { continue }
+                checks.append((site, url))
+                if checks.count == 4 { return checks }
+            }
+        }
+        return checks
+    }
+}
+
 public extension SourceSite {
     var pluginKind: String {
         guard type == 3 else { return "类型 \(type)" }

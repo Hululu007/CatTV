@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class NavigationTests: XCTestCase {
     func testNavigationAndInvalidConfigurationValidation() throws {
@@ -8,6 +9,10 @@ final class NavigationTests: XCTestCase {
         app.launchArguments += ["-CatTV.keepPlayerControls", "YES"]
         continueAfterFailure = false
         app.launch()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            try verifyTablet(app, server: server)
+            return
+        }
         XCTAssertTrue(app.buttons["nav-home"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["nav-records"].exists)
         XCTAssertTrue(app.buttons["nav-following"].exists)
@@ -180,6 +185,50 @@ final class NavigationTests: XCTestCase {
         app.buttons["停止播放"].tap()
         app.buttons["返回频道"].tap()
         app.buttons["关闭"].tap()
+    }
+    private func verifyTablet(_ app: XCUIApplication, server: FixtureServer) throws {
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let settings = app.buttons["nav-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 25))
+        settings.tap()
+        let address = app.textFields["配置地址"]
+        XCTAssertTrue(address.waitForExistence(timeout: 10))
+        address.tap()
+        address.typeText(server.baseURL + "/config.json")
+        app.buttons["导入配置"].tap()
+        XCTAssertTrue(app.images["active-configuration"].waitForExistence(timeout: 20))
+        app.buttons["nav-home"].tap()
+        let tile = app.buttons["video-fixture-1"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 20))
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "海报已加载"), object: tile)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 20), .completed)
+        XCTAssertLessThan(tile.frame.width, app.frame.width / 4)
+        XCTAssertLessThan(abs(app.buttons["nav-live"].frame.midX - app.frame.midX), 12)
+        capture(app, name: "ipad-portrait-home")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width > app.frame.height && tile.frame.width < app.frame.width / 5
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 20), .completed)
+        capture(app, name: "ipad-landscape-home")
+        tile.tap()
+        let episode = app.buttons["episode-0"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 20))
+        let progress = app.staticTexts["playback-progress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(episode.frame.minX, app.frame.midX)
+        XCTAssertLessThan(progress.frame.midX, app.frame.midX)
+        episode.tap()
+        let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 75), .completed)
+        capture(app, name: "ipad-landscape-playback")
+        XCUIDevice.shared.orientation = .portrait
+        let stacked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.frame.width < app.frame.height && progress.frame.maxY < episode.frame.minY
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [stacked], timeout: 20), .completed)
+        capture(app, name: "ipad-portrait-detail")
     }
     private func capture(_ app: XCUIApplication, name: String) {
         let screenshot = XCTAttachment(screenshot: app.screenshot())

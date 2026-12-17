@@ -23,6 +23,8 @@ struct CatTVApp: App {
     }
 }
 struct RootView: View {
+    @AppStorage("CatTV.layout") private var mode = "auto"
+    @AppStorage("CatTV.homeColumns") private var posters = 0
     @EnvironmentObject var library: LibraryModel
     @EnvironmentObject var chrome: NavigationChrome
     @State private var selectedTab = 0
@@ -31,6 +33,11 @@ struct RootView: View {
     @State private var showSearch = false
     @State private var showLive = false
     var body: some View {
+        GeometryReader { proxy in
+            tabs(WindowLayout(width: proxy.size.width, height: proxy.size.height, mode: mode, posters: posters))
+        }
+    }
+    private func tabs(_ layout: WindowLayout) -> some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
                 ScrollView {
@@ -43,12 +50,12 @@ struct RootView: View {
                         } else if !library.busy && library.videos.isEmpty {
                             Text("暂无内容，请切换分类或影视源").foregroundStyle(.secondary).padding(24)
                         }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: layout.columns), spacing: 16) {
                             ForEach(library.videos) { video in
                                 CatalogTile(video: video, source: library.site)
                                     .onAppear { library.prefetchIfNeeded(visibleID: video.id) }
                             }
-                        }.padding(.horizontal, 16)
+                        }.padding(.horizontal, layout.inset)
                         if library.canLoadMore { Button("加载更多") { library.loadMore() }.disabled(library.busy).padding() }
                         Color.clear.frame(height: 100)
                     }
@@ -86,7 +93,10 @@ struct RootView: View {
             NavigationStack { SavedLibraryView(following: true) }.tabItem { Label("追剧", image: "ic_tab_following") }.tag(2).toolbar(.hidden, for: .tabBar)
             NavigationStack { ConfigurationView() }.tabItem { Label("我的", image: "ic_tab_mine") }.tag(3).toolbar(.hidden, for: .tabBar)
         }.overlay(alignment: .bottom) {
-            if !chrome.detailVisible { FloatingNavigation(selection: $selectedTab) { showLive = true } }
+            if !chrome.detailVisible {
+                FloatingNavigation(selection: $selectedTab) { showLive = true }
+                    .frame(maxWidth: layout.navigationWidth.map { CGFloat($0 + 32) })
+            }
         }.sheet(isPresented: $showLive) { LiveView() }
     }
     private var categoryTabs: some View {
@@ -130,6 +140,8 @@ struct RootView: View {
     }
 }
 struct ConfigurationView: View {
+    @AppStorage("CatTV.layout") private var mode = "auto"
+    @AppStorage("CatTV.homeColumns") private var posters = 0
     @AppStorage("CatTV.epgURL") private var epgURL = ""
     @EnvironmentObject var library: LibraryModel
     @EnvironmentObject var playback: PlaybackModel
@@ -165,6 +177,15 @@ struct ConfigurationView: View {
                 Text("用于让同一网络的 AirPlay 设备访问需请求头的媒体。开启后重新播放生效；关闭会停止当前局域网代理播放。").font(.caption).foregroundStyle(.secondary)
             }
             Section("偏好设置") {
+                Picker("界面布局", selection: $mode) {
+                    Text("自动适配").tag("auto")
+                    Text("手机模式").tag("phone")
+                    Text("平板模式").tag("tablet")
+                }
+                Picker("首页海报列数", selection: $posters) {
+                    Text("自动适配").tag(0)
+                    ForEach(2...6, id: \.self) { Text("每排 \($0) 张").tag($0) }
+                }
                 TextField("节目单地址", text: $epgURL).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 NavigationLink("媒体徽章") { BadgeSettingsView() }
                 NavigationLink("缓存管理") { CacheSettingsView() }
@@ -203,84 +224,107 @@ struct DetailView: View {
     @State private var showMediaTracks = false
     @EnvironmentObject var chrome: NavigationChrome
     @State private var navigationID = UUID()
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ZStack(alignment: .topTrailing) {
-                    Color.black
-                    if !expanded {
-                        PlayerHost(player: playback.player, subtitles: playback.subtitleCues,
-                                   subtitleOffset: playback.subtitleOffset, videoGravity: playback.screenScale.gravity)
-                        CommentDisplay()
-                    }
-                    if playback.activeLineID != nil && !playback.isLive {
-                        Button { expanded = true } label: {
-                            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .foregroundStyle(.white).frame(width: 44, height: 44)
-                                .background(.black.opacity(0.45), in: Circle())
-                        }.accessibilityLabel("全屏播放").padding(6)
-                    }
-                }.frame(height: 220)
-                .fullScreenCover(isPresented: $expanded) { ExpandedPlayer() }
-                .onChange(of: playback.selectedParser) { selectedParser = $0 }
-                .onChange(of: playback.activeLineID) { id in
-                    if let id, !playback.isLive { lineIndex = id }
+    @AppStorage("CatTV.layout") private var mode = "auto"
+    @ViewBuilder private func playerPane(height: CGFloat) -> some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black
+            if !expanded {
+                PlayerHost(player: playback.player, subtitles: playback.subtitleCues,
+                           subtitleOffset: playback.subtitleOffset, videoGravity: playback.screenScale.gravity)
+                CommentDisplay()
+            }
+            if playback.activeLineID != nil && !playback.isLive {
+                Button { expanded = true } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .foregroundStyle(.white).frame(width: 44, height: 44)
+                        .background(.black.opacity(0.45), in: Circle())
+                }.accessibilityLabel("全屏播放").padding(6)
+            }
+        }.frame(height: height)
+        .onChange(of: playback.selectedParser) { selectedParser = $0 }
+        .onChange(of: playback.activeLineID) { id in
+            if let id, !playback.isLive { lineIndex = id }
+        }
+        if playback.resolving { ProgressView("正在解析播放地址") }
+        Text("播放进度：\(Int(playback.elapsedSeconds))秒").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("playback-progress")
+    }
+    @ViewBuilder private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text((video ?? summary).name).font(.title3.bold())
+            let item = video ?? summary
+            Text([item.year, item.area, item.language, item.genre].filter { !$0.isEmpty && $0 != "0" }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+            if let source { Text(source.name).font(.caption).padding(.horizontal, 10).padding(.vertical, 4).background(Color.secondary.opacity(0.15), in: Capsule()) }
+            Text(item.remarks).foregroundStyle(.secondary)
+            if !item.director.isEmpty { Text("导演：" + item.director).font(.subheadline) }
+            if !item.actors.isEmpty { Text("演员：" + item.actors).font(.subheadline) }
+            MediaBadgeRow(text: (video ?? summary).name + " " + (video ?? summary).remarks, player: true)
+            Text(HTMLSummary.plainText((video ?? summary).content)).font(.subheadline).textSelection(.enabled)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        if let video {
+            if let source {
+                Button(userLibrary.isFollowing(source: source, video: video) ? "取消追剧" : "追剧") { userLibrary.toggleFollowing(source: source, video: video) }
+            }
+            if let parsers = source?.parsers, !parsers.isEmpty {
+                Menu(selectedParser?.name ?? "自动解析") {
+                    Button("自动解析") { selectedParser = nil }
+                    ForEach(parsers) { parser in Button(parser.name) { selectedParser = parser } }
                 }
-                if playback.resolving { ProgressView("正在解析播放地址") }
-                Text("播放进度：\(Int(playback.elapsedSeconds))秒").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("playback-progress")
-                VStack(alignment: .leading, spacing: 8) {
-                    Text((video ?? summary).name).font(.title3.bold())
-                    let item = video ?? summary
-                    Text([item.year, item.area, item.language, item.genre].filter { !$0.isEmpty && $0 != "0" }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-                    if let source { Text(source.name).font(.caption).padding(.horizontal, 10).padding(.vertical, 4).background(Color.secondary.opacity(0.15), in: Capsule()) }
-                    Text(item.remarks).foregroundStyle(.secondary)
-                    if !item.director.isEmpty { Text("导演：" + item.director).font(.subheadline) }
-                    if !item.actors.isEmpty { Text("演员：" + item.actors).font(.subheadline) }
-                    MediaBadgeRow(text: (video ?? summary).name + " " + (video ?? summary).remarks, player: true)
-                    Text(HTMLSummary.plainText((video ?? summary).content)).font(.subheadline).textSelection(.enabled)
-                }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
-                if let video {
-                    if let source {
-                        Button(userLibrary.isFollowing(source: source, video: video) ? "取消追剧" : "追剧") { userLibrary.toggleFollowing(source: source, video: video) }
+            }
+            Text("线路").font(.headline)
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(video.lines) { line in
+                        Button(line.name) { lineIndex = line.id }.buttonStyle(.bordered)
                     }
-                    if let parsers = source?.parsers, !parsers.isEmpty {
-                        Menu(selectedParser?.name ?? "自动解析") {
-                            Button("自动解析") { selectedParser = nil }
-                            ForEach(parsers) { parser in Button(parser.name) { selectedParser = parser } }
-                        }
-                    }
-                    Text("线路").font(.headline)
-                    ScrollView(.horizontal) {
-                        HStack {
-                            ForEach(video.lines) { line in
-                                Button(line.name) { lineIndex = line.id }.buttonStyle(.bordered)
+                }
+            }
+            Text("选集").font(.headline)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 85))]) {
+                ForEach(video.lines.first(where: { $0.id == lineIndex })?.episodes ?? []) { episode in
+                    Button(episode.name) {
+                        if let source, let line = video.lines.first(where: { $0.id == lineIndex }) {
+                            playback.start(video: video, source: source, line: line, episode: episode, parser: selectedParser) { item in
+                                userLibrary.resumePosition(source: source, video: video, episode: item)
+                            } progress: { item, position in
+                                userLibrary.record(source: source, video: video, episode: item, position: position)
                             }
                         }
-                    }
-                    Text("选集").font(.headline)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 85))]) {
-                        ForEach(video.lines.first(where: { $0.id == lineIndex })?.episodes ?? []) { episode in
-                            Button(episode.name) {
-                                if let source, let line = video.lines.first(where: { $0.id == lineIndex }) {
-                                    playback.start(video: video, source: source, line: line, episode: episode, parser: selectedParser) { item in
-                                        userLibrary.resumePosition(source: source, video: video, episode: item)
-                                    } progress: { item, position in
-                                        userLibrary.record(source: source, video: video, episode: item, position: position)
-                                    }
-                                }
-                            }.buttonStyle(.bordered).accessibilityIdentifier("episode-\(episode.id)")
-                        }
-                    }
-                    HStack {
-                        Button("上一集") { playback.advance(-1) }
-                        Button("下一集") { playback.advance(1) }
-                        Button("停止播放") { playback.stop() }
-                    }.buttonStyle(.bordered)
-                    Button("播放设置") { showMediaTracks = true }
-                    StopTimerButton()
+                    }.buttonStyle(.bordered).accessibilityIdentifier("episode-\(episode.id)")
                 }
-            }.padding(6)
-        }.navigationBarTitleDisplayMode(.inline)
+            }
+            HStack {
+                Button("上一集") { playback.advance(-1) }
+                Button("下一集") { playback.advance(1) }
+                Button("停止播放") { playback.stop() }
+            }.buttonStyle(.bordered)
+            Button("播放设置") { showMediaTracks = true }
+            StopTimerButton()
+        }
+    }
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let layout = WindowLayout(width: size.width, height: size.height, mode: mode)
+            if layout.split {
+                HStack(alignment: .top, spacing: 16) {
+                    let width = max(1, size.width * 0.61 - 16)
+                    VStack(spacing: 12) {
+                        playerPane(height: min(size.height - 70, width * 9 / 16))
+                    }.frame(width: width)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) { details }.padding(6)
+                    }.frame(maxWidth: .infinity)
+                }.padding(8)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        playerPane(height: layout.tablet ? max(220, (size.width - 12) * 9 / 16) : 220)
+                        details
+                    }.padding(6)
+                }
+            }
+        }.fullScreenCover(isPresented: $expanded) { ExpandedPlayer() }
+        .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showMediaTracks) { MediaTracksView() }
             .onAppear { chrome.enter(navigationID) }
             .onDisappear { chrome.leave(navigationID) }

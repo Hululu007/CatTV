@@ -47,13 +47,28 @@ public struct SourceConfiguration: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey { case sites, spider, parses, lives }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        sites = try c.decodeIfPresent([SourceSite].self, forKey: .sites) ?? []
+        sites = []
+        if var entries = try? c.nestedUnkeyedContainer(forKey: .sites) {
+            while !entries.isAtEnd {
+                let entry = try entries.superDecoder()
+                if let site = try? SourceSite(from: entry), !site.key.isEmpty, !site.api.isEmpty { sites.append(site) }
+            }
+        }
         spider = try c.decodeIfPresent(JSONValue.self, forKey: .spider)?.serialized
-        parses = try c.decodeIfPresent([ParserEndpoint].self, forKey: .parses)
+        if var entries = try? c.nestedUnkeyedContainer(forKey: .parses) {
+            var parsers: [ParserEndpoint] = []
+            while !entries.isAtEnd {
+                let entry = try entries.superDecoder()
+                if let parser = try? ParserEndpoint(from: entry), !parser.url.isEmpty { parsers.append(parser) }
+            }
+            parses = parsers
+        } else { parses = nil }
         lives = try c.decodeIfPresent([JSONValue].self, forKey: .lives)
     }
     public static func decode(_ data: Data, baseURL: URL? = nil) throws -> Self {
-        var configuration = try JSONDecoder().decode(Self.self, from: data)
+        let decoder = JSONDecoder()
+        decoder.allowsJSON5 = true
+        var configuration = try decoder.decode(Self.self, from: data)
         guard !configuration.sites.isEmpty || configuration.lives?.isEmpty == false else { throw SourceError.invalidConfiguration("配置没有影视源或直播源") }
         guard configuration.sites.allSatisfy({ !$0.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !$0.api.isEmpty }) else { throw SourceError.invalidConfiguration("影视源缺少 key 或 api") }
         guard Set(configuration.sites.map(\.key)).count == configuration.sites.count else { throw SourceError.invalidConfiguration("影视源 key 重复") }
@@ -99,15 +114,19 @@ public struct SourceSite: Codable, Equatable, Identifiable, Sendable {
         } else { name = key }
         api = try c.decode(String.self, forKey: .api).trimmingCharacters(in: .whitespacesAndNewlines)
         let rawType = try c.decode(JSONValue.self, forKey: .type)
-        guard let raw = rawType.text, let value = Int(raw) else { throw SourceError.invalidConfiguration("影视源 type 必须为整数") }
+        guard let raw = rawType.text, let value = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)) else { throw SourceError.invalidConfiguration("影视源 type 必须为整数") }
         type = value
         let rawHeader = try c.decodeIfPresent(JSONValue.self, forKey: .header)
         if case .object(let fields)? = rawHeader { header = fields } else { header = nil }
         ext = try c.decodeIfPresent(JSONValue.self, forKey: .ext)
-        playUrl = try c.decodeIfPresent(String.self, forKey: .playUrl)
+        playUrl = try? c.decode(String.self, forKey: .playUrl)
         timeout = try c.decodeIfPresent(JSONValue.self, forKey: .timeout)?.text.flatMap(Int.init)
         searchable = try c.decodeIfPresent(JSONValue.self, forKey: .searchable)
-        parsers = try c.decodeIfPresent([ParserEndpoint].self, forKey: .parsers)
+        parsers = try? c.decode([ParserEndpoint].self, forKey: .parsers)
+    }
+    public var canLoadCatalog: Bool {
+        guard [0, 1, 4].contains(type), let url = URL(string: api), url.host != nil else { return false }
+        return ["http", "https"].contains(url.scheme?.lowercased() ?? "")
     }
     public var headers: [String: String] {
         (header ?? [:]).reduce(into: [:]) { result, pair in

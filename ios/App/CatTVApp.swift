@@ -38,15 +38,22 @@ struct RootView: View {
         }
     }
     private func tabs(_ layout: WindowLayout) -> some View {
-        TabView(selection: $selectedTab) {
+        ZStack {
+            if selectedTab == 0 {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 12) {
                         if library.busy { ProgressView().padding() }
                         if library.configuration == nil {
-                            Text("请在设置的配置中心导入你的影视源配置").foregroundStyle(.secondary).padding(24)
+                            Button("前往配置中心导入影视源") { selectedTab = 3 }.padding(24)
                         } else if library.configuration?.sites.isEmpty == true {
                             Text("当前配置为直播源，请打开直播").foregroundStyle(.secondary).padding(24)
+                        } else if library.site == nil {
+                            Text("配置已保存，但没有兼容的点播站点。安卓插件源暂不支持，请在配置中心切换接口。").foregroundStyle(.secondary).padding(24)
+                            Button("打开配置中心") { selectedTab = 3 }
+                        } else if let message = library.catalogFailure {
+                            Text(message).foregroundStyle(.secondary).padding(.horizontal)
+                            Button("重新加载") { library.load() }
                         } else if !library.busy && library.videos.isEmpty {
                             Text("暂无内容，请切换分类或影视源").foregroundStyle(.secondary).padding(24)
                         }
@@ -87,11 +94,15 @@ struct RootView: View {
                     }
                     .sheet(isPresented: $showSearch) { GlobalSearchView(initialQuery: search, sites: library.configuration?.sites ?? []) }
                     .refreshable { library.load() }
-                    .task { library.load() }
-            }.tabItem { Label("首页", image: "ic_tab_home") }.tag(0).toolbar(.hidden, for: .tabBar)
-            NavigationStack { SavedLibraryView(following: false) }.tabItem { Label("记录", image: "ic_tab_records") }.tag(1).toolbar(.hidden, for: .tabBar)
-            NavigationStack { SavedLibraryView(following: true) }.tabItem { Label("追剧", image: "ic_tab_following") }.tag(2).toolbar(.hidden, for: .tabBar)
-            NavigationStack { ConfigurationView() }.tabItem { Label("我的", image: "ic_tab_mine") }.tag(3).toolbar(.hidden, for: .tabBar)
+                    .task { if !library.busy && library.videos.isEmpty && library.catalogFailure == nil { library.load() } }
+            }
+            } else if selectedTab == 1 {
+                NavigationStack { SavedLibraryView(following: false) }
+            } else if selectedTab == 2 {
+                NavigationStack { SavedLibraryView(following: true) }
+            } else {
+                NavigationStack { ConfigurationView() }
+            }
         }.overlay(alignment: .bottom) {
             if !chrome.detailVisible {
                 FloatingNavigation(selection: $selectedTab) { showLive = true }
@@ -157,6 +168,21 @@ struct ConfigurationView: View {
                 TextField("配置地址", text: $library.configurationURL).focused($addressFocused).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button("导入配置") { addressFocused = false; Task { await library.importConfiguration() } }.disabled(library.importing)
+                if library.importing { ProgressView("正在识别接口") }
+                if let message = library.importMessage {
+                    Text(message).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("import-status")
+                }
+                ForEach(library.subscriptionChoices) { choice in
+                    Button {
+                        library.configurationURL = choice.url.absoluteString
+                        Task { await library.importConfiguration() }
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(choice.name)
+                            Text(choice.url.host ?? "").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.accessibilityLabel(choice.name)
+                }
                 Button("手动新增") { editor = nil; showEditor = true }
                 Button("导入配置文件") { addressFocused = false; showFileImporter = true }
                 Button("扫描二维码") { showScanner = true }

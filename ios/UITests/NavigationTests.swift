@@ -9,6 +9,7 @@ final class NavigationTests: XCTestCase {
         app.launchArguments += ["-CatTV.keepPlayerControls", "YES"]
         continueAfterFailure = false
         app.launch()
+        XCTAssertEqual(app.tabBars.count, 0)
         if UIDevice.current.userInterfaceIdiom == .pad {
             try verifyTablet(app, server: server)
             return
@@ -45,9 +46,14 @@ final class NavigationTests: XCTestCase {
         let configURL = app.textFields["配置地址"]
         XCTAssertTrue(configURL.waitForExistence(timeout: 5))
         configURL.tap()
-        configURL.typeText(server.baseURL + "/config.json")
+        configURL.typeText(server.baseURL + "/warehouse.json")
         app.buttons["导入配置"].tap()
+        let subscription = app.buttons["CI Subscription"]
+        XCTAssertTrue(subscription.waitForExistence(timeout: 15))
+        subscription.tap()
         XCTAssertTrue(app.images["active-configuration"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["import-status"].label.contains("支持 1 个"))
+        capture(app, name: "mixed-import-status")
         app.buttons["nav-home"].tap()
         let selectedHome = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "已选中"), object: app.buttons["nav-home"])
         XCTAssertEqual(XCTWaiter.wait(for: [selectedHome], timeout: 5), .completed)

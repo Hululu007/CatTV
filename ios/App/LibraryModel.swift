@@ -15,6 +15,9 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var collection = ConfigurationCollection()
     @Published var error: String?
     @Published var configurationURL = ""
+    @Published private(set) var subscriptionChoices: [SubscriptionChoice] = []
+    @Published private(set) var importMessage: String?
+    @Published private(set) var catalogFailure: String?
     private let configurations = ConfigurationRepository()
     private let catalog = CatalogRepository()
     private var requestTask: Task<Void, Never>?
@@ -38,18 +41,44 @@ final class LibraryModel: ObservableObject {
     }
     func importConfiguration() async {
         guard !importing else { return }
-        guard let url = URL(string: configurationURL) else { error = SourceError.invalidURL.localizedDescription; return }
+        let input = ConfigurationImport.clean(configurationURL)
+        subscriptionChoices = []
+        importMessage = nil
         importing = true
         defer { importing = false }
         do {
-            let data = try await configurations.loadData(from: url)
-            let existing = collection.documents.first { $0.origin == url }
-            let document = try ConfigurationDocument(id: existing?.id ?? UUID(), name: existing?.name ?? (url.host ?? "配置"), origin: url, data: data)
-            try save(document)
-        } catch is CancellationError {} catch { self.error = error.localizedDescription }
+            if input.hasPrefix("{") {
+                try accept(Data(input.utf8), origin: nil, name: "粘贴的配置")
+            } else {
+                let url = try ConfigurationImport.address(input)
+                let data = try await configurations.loadData(from: url)
+                try accept(data, origin: url, name: url.host ?? "配置")
+            }
+        } catch is CancellationError {} catch { reportImportFailure(error) }
+    }
+    private func reportImportFailure(_ error: Error) {
+        let message = "导入失败：\(error.localizedDescription)"
+        importMessage = message
+        self.error = message
+    }
+    private func accept(_ data: Data, origin: URL?, name: String) throws {
+        let result = try ConfigurationImport.prepare(data, origin: origin)
+        subscriptionChoices = result.choices
+        if !result.choices.isEmpty {
+            importMessage = "识别到 \(result.choices.count) 个子配置，请选择要导入的线路"
+            return
+        }
+        let existing = origin.flatMap { url in collection.documents.first { $0.origin == url } }
+        try save(ConfigurationDocument(id: existing?.id ?? UUID(), name: existing?.name ?? name, origin: origin, data: result.data))
+        let total = configuration?.sites.count ?? 0
+        let usable = configuration?.sites.filter(\.canLoadCatalog).count ?? 0
+        let live = configuration?.lives?.count ?? 0
+        importMessage = "已保存 · 点播 \(total) 个，支持 \(usable) 个 · 直播 \(live) 个" + (total > usable ? "\n部分站点依赖插件或缺少可用的 HTTP 接口，已保留配置。" : "")
     }
     func importFile(_ url: URL) async {
         guard !importing else { return }
+        subscriptionChoices = []
+        importMessage = nil
         importing = true
         defer { importing = false }
         do {
@@ -58,9 +87,8 @@ final class LibraryModel: ObservableObject {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 return try Data(contentsOf: url)
             }.value
-            let document = try ConfigurationDocument(name: url.deletingPathExtension().lastPathComponent, origin: nil, data: data)
-            try save(document)
-        } catch { self.error = error.localizedDescription }
+            try accept(data, origin: nil, name: url.deletingPathExtension().lastPathComponent)
+        } catch { reportImportFailure(error) }
     }
     func save(_ document: ConfigurationDocument) throws {
         var next = collection
@@ -82,6 +110,8 @@ final class LibraryModel: ObservableObject {
         try FileManager.default.createDirectory(at: storage.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: storage, options: .atomic)
         collection = next
+        importMessage = nil
+        subscriptionChoices = []
         configuration = parsed
         restoreSource()
     }
@@ -91,11 +121,15 @@ final class LibraryModel: ObservableObject {
     }
     private func restoreSource() {
         let key = collection.active.flatMap { collection.sourceKeys[$0.id.uuidString] }?.trimmingCharacters(in: .whitespacesAndNewlines)
-        site = configuration?.sites.first(where: { $0.key == key }) ?? configuration?.sites.first
+        site = configuration?.sites.first(where: { $0.key == key && $0.canLoadCatalog }) ?? configuration?.sites.first(where: \.canLoadCatalog)
     }
     private func resetAndLoad() { categories = []; filters = [:]; query = CatalogQuery(); load() }
     func select(_ selected: SourceSite?) {
         guard let selected else { return }
+        guard selected.canLoadCatalog else {
+            error = "该站点类型为 \(selected.type)，当前 iOS 版无法直接加载。请改选 XML、JSON 或兼容的扩展接口。"
+            return
+        }
         do {
             var next = collection
             try next.selectSource(selected.key)
@@ -122,6 +156,7 @@ final class LibraryModel: ObservableObject {
         fetch(append: true)
     }
     private func fetch(append: Bool) {
+        catalogFailure = nil
         requestTask?.cancel()
         let token = UUID()
         requestID = token
@@ -143,7 +178,10 @@ final class LibraryModel: ObservableObject {
                 }
             } catch is CancellationError {} catch {
                 if !Task.isCancelled && requestID == token {
-                    self.error = error.localizedDescription
+                    let reason = error is DecodingError ? "接口返回格式不匹配" : error.localizedDescription
+                    let message = "配置已保存，站点「\(site.name)」加载失败：\(reason)"
+                    self.catalogFailure = message
+                    self.error = message
                     if append { query.page = max(1, requested.page - 1) }
                 }
             }

@@ -31,6 +31,7 @@ final class NavigationTests: XCTestCase {
         editor.typeText("broken-json")
         app.navigationBars.buttons["保存"].tap()
         XCTAssertTrue(app.alerts["配置错误"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.alerts["配置错误"].staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "未识别")).firstMatch.exists)
         capture(app, name: "configuration-validation")
         app.alerts["配置错误"].buttons["确定"].tap()
         XCTAssertTrue(app.navigationBars["新增配置"].exists)
@@ -198,11 +199,14 @@ final class NavigationTests: XCTestCase {
         let settings = app.buttons["nav-settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 25))
         settings.tap()
-        let address = app.textFields["配置地址"]
+        XCTAssertTrue(app.buttons["手动新增"].waitForExistence(timeout: 10))
+        app.buttons["手动新增"].tap()
+        let address = app.textFields["接口地址"]
         XCTAssertTrue(address.waitForExistence(timeout: 10))
         address.tap()
         address.typeText(server.baseURL + "/config.json")
-        app.buttons["导入配置"].tap()
+        capture(app, name: "manual-address-only")
+        app.navigationBars.buttons["保存"].tap()
         XCTAssertTrue(app.images["active-configuration"].waitForExistence(timeout: 20))
         app.buttons["nav-home"].tap()
         let tile = app.buttons["video-fixture-1"]

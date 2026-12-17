@@ -3,6 +3,16 @@ import CatTVCore
 
 final class ConfigurationImportTests: XCTestCase {
     private let base = URL(string: "https://example.invalid/sub/index.json")!
+    func testEditorURLInEitherField() throws {
+        for pair in [(base.absoluteString, ""), ("", base.absoluteString)] {
+            let input = try ConfigurationImport.editorInput(name: "", origin: pair.0, text: pair.1)
+            XCTAssertEqual(input.url, base)
+            XCTAssertNil(input.inline)
+            XCTAssertEqual(input.name, "example.invalid")
+        }
+        XCTAssertThrowsError(try ConfigurationImport.editorInput(name: "test", origin: "", text: " "))
+        XCTAssertNotNil(try ConfigurationImport.editorInput(name: "", origin: base.absoluteString, text: "{}").inline)
+    }
     func testChoicesAndDirectImports() throws {
         let input = #"{"urls":[{"name":"A","url":"one.json"},"one.json","file:///etc/test"]}"#
         let result = try ConfigurationImport.prepare(Data(input.utf8), origin: base)

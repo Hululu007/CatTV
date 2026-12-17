@@ -7,6 +7,36 @@ public struct SubscriptionChoice: Identifiable, Sendable {
 }
 
 public enum ConfigurationImport {
+    public static func editorInput(name: String, origin: String, text: String) throws -> (name: String, url: URL?, inline: Data?) {
+        var title = clean(name)
+        var source = clean(origin)
+        var content = clean(text)
+        func link(_ s: String) -> Bool {
+            s.lowercased().hasPrefix("https://") || s.lowercased().hasPrefix("http://")
+        }
+        if content.isEmpty && source.hasPrefix("{") { content = source; source = "" }
+        if link(content) { source = content; content = "" }
+        if content.isEmpty && source.isEmpty && link(title) { source = title; title = "" }
+        guard !content.isEmpty || !source.isEmpty else {
+            throw SourceError.invalidConfiguration("请填写接口地址，或粘贴 JSON 配置。两者填写一项即可。")
+        }
+        let url = source.isEmpty ? nil : try address(source)
+        return (title.isEmpty ? (url?.host ?? "本地配置") : title, url, content.isEmpty ? nil : Data(content.utf8))
+    }
+
+    public static func errorMessage(_ error: Error) -> String {
+        if error is DecodingError { return "配置字段格式不正确，请检查 sites、lives 和 parses 是否为数组。" }
+        if let error = error as? URLError {
+            switch error.code {
+            case .timedOut: return "请求超时，请检查接口地址或稍后重试。"
+            case .notConnectedToInternet: return "网络未连接，请检查 CatTV 的联网权限。"
+            case .cannotFindHost, .cannotConnectToHost: return "无法连接接口服务器，请检查域名、端口和网络。"
+            case .secureConnectionFailed, .serverCertificateUntrusted: return "接口的 HTTPS 安全连接失败，请检查服务器证书。"
+            default: return "接口下载失败（网络错误 \(error.code.rawValue)）。"
+            }
+        }
+        return error.localizedDescription
+    }
     public static func clean(_ input: String) -> String {
         input.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{feff}\u{200b}")))
     }

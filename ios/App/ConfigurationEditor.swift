@@ -10,40 +10,45 @@ struct ConfigurationEditor: View {
     @State private var text = ""
     @State private var error: String?
     @State private var showError = false
+    @State private var saving: Task<Void, Never>?
     @FocusState private var editorFocused: Bool
     var body: some View {
         NavigationStack {
             Form {
                 TextField("配置名称", text: $name)
-                TextField("配置来源地址（可选）", text: $origin).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Section("JSON 配置") {
-                    TextEditor(text: $text).focused($editorFocused).font(.system(.caption, design: .monospaced)).frame(minHeight: 320)
+                TextField("接口地址", text: $origin).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Text("有接口链接时，填入地址后直接保存即可。下方可留空，名称默认使用域名。").font(.footnote).foregroundStyle(.secondary)
+                if saving != nil { ProgressView("正在识别配置") }
+                Section("JSON 配置（可选）") {
+                    Text("也可粘贴完整 JSON 或接口链接。填写 JSON 时优先保存文本，如需重新下载请清空文本。").font(.footnote).foregroundStyle(.secondary)
+                    TextEditor(text: $text).focused($editorFocused).font(.system(.caption, design: .monospaced)).frame(minHeight: 180)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
                 if let error { Text(error).foregroundStyle(.red) }
-            }.navigationTitle(document == nil ? "新增配置" : "编辑配置")
+            }.disabled(saving != nil).navigationTitle(document == nil ? "新增配置" : "编辑配置")
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("取消") { saving?.cancel(); dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("保存") {
                             editorFocused = false
-                            do {
-                                guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SourceError.invalidConfiguration("请填写配置名称") }
-                                let url: URL?
-                                if origin.isEmpty { url = nil }
-                                else {
-                                    guard let parsed = URL(string: origin), ["http", "https"].contains(parsed.scheme ?? "") else { throw SourceError.invalidURL }
-                                    url = parsed
+                            error = nil
+                            saving = Task { @MainActor in
+                                defer { saving = nil }
+                                do {
+                                    try await library.saveEditor(id: document?.id, name: name, origin: origin, text: text)
+                                    dismiss()
+                                } catch {
+                                    guard !Task.isCancelled else { return }
+                                    self.error = ConfigurationImport.errorMessage(error)
+                                    showError = true
                                 }
-                                let updated = try ConfigurationDocument(id: document?.id ?? UUID(), name: name, origin: url, data: Data(text.utf8))
-                                try library.save(updated)
-                                dismiss()
-                            } catch { self.error = error.localizedDescription; showError = true }
-                        }
+                            }
+                        }.disabled(saving != nil)
                     }
                 }.alert("配置错误", isPresented: $showError) {
                     Button("确定", role: .cancel) {}
                 } message: { Text(error ?? "配置无效") }
+                .onDisappear { saving?.cancel() }
                 .onAppear {
                     name = document?.name ?? ""
                     origin = document?.origin?.absoluteString ?? ""

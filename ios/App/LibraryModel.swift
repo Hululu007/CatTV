@@ -57,11 +57,20 @@ final class LibraryModel: ObservableObject {
         } catch is CancellationError {} catch { reportImportFailure(error) }
     }
     private func reportImportFailure(_ error: Error) {
-        let message = "导入失败：\(error.localizedDescription)"
+        let message = "导入失败：\(ConfigurationImport.errorMessage(error))"
         importMessage = message
         self.error = message
     }
-    private func accept(_ data: Data, origin: URL?, name: String) throws {
+    func saveEditor(id: UUID?, name: String, origin: String, text: String) async throws {
+        let input = try ConfigurationImport.editorInput(name: name, origin: origin, text: text)
+        let data: Data
+        if let inline = input.inline { data = inline }
+        else if let url = input.url { data = try await configurations.loadData(from: url) }
+        else { throw SourceError.invalidURL }
+        try Task.checkCancellation()
+        try accept(data, origin: input.url, name: input.name, editing: id, manual: true)
+    }
+    private func accept(_ data: Data, origin: URL?, name: String, editing: UUID? = nil, manual: Bool = false) throws {
         let result = try ConfigurationImport.prepare(data, origin: origin)
         subscriptionChoices = result.choices
         if !result.choices.isEmpty {
@@ -69,7 +78,7 @@ final class LibraryModel: ObservableObject {
             return
         }
         let existing = origin.flatMap { url in collection.documents.first { $0.origin == url } }
-        try save(ConfigurationDocument(id: existing?.id ?? UUID(), name: existing?.name ?? name, origin: origin, data: result.data))
+        try save(ConfigurationDocument(id: editing ?? existing?.id ?? UUID(), name: manual ? name : (existing?.name ?? name), origin: origin, data: result.data))
         let total = configuration?.sites.count ?? 0
         let usable = configuration?.sites.filter(\.canLoadCatalog).count ?? 0
         let live = configuration?.lives?.count ?? 0

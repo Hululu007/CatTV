@@ -3,6 +3,11 @@ import CatTVCore
 
 final class ConfigurationImportTests: XCTestCase {
     private let base = URL(string: "https://example.invalid/sub/index.json")!
+    func testStaticMediaFallback() {
+        XCTAssertEqual(StaticMedia.source(in: #"<video muted src="clip.mp4?a=1&amp;b=2"></video>"#, page: base)?.absoluteString, "https://example.invalid/sub/clip.mp4?a=1&b=2")
+        XCTAssertNil(StaticMedia.source(in: #"<video src="https://other.invalid/a.mp4">"#, page: base))
+        XCTAssertNil(StaticMedia.source(in: #"<video data-src="clip.mp4">"#, page: base))
+    }
     func testEditorURLInEitherField() throws {
         for pair in [(base.absoluteString, ""), ("", base.absoluteString)] {
             let input = try ConfigurationImport.editorInput(name: "", origin: pair.0, text: pair.1)

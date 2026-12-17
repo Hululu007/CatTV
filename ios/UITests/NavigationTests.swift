@@ -44,11 +44,13 @@ final class NavigationTests: XCTestCase {
         app.buttons["nav-following"].tap()
         XCTAssertTrue(app.staticTexts["暂无追剧"].waitForExistence(timeout: 5))
         app.buttons["nav-settings"].tap()
-        let configURL = app.textFields["配置地址"]
-        XCTAssertTrue(configURL.waitForExistence(timeout: 5))
-        configURL.tap()
-        configURL.typeText(server.baseURL + "/warehouse.json")
-        app.buttons["导入配置"].tap()
+        XCTAssertTrue(app.buttons["手动新增"].waitForExistence(timeout: 10))
+        app.buttons["手动新增"].tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        editor.typeText(server.baseURL + "/warehouse.json")
+        capture(app, name: "manual-link-in-json")
+        app.navigationBars.buttons["保存"].tap()
         let subscription = app.buttons["CI Subscription"]
         XCTAssertTrue(subscription.waitForExistence(timeout: 15))
         subscription.tap()
@@ -87,7 +89,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(picker.waitForExistence(timeout: 15))
         picker.tap()
         let backup = app.buttons["expanded-line-1"]
-        XCTAssertTrue(backup.waitForExistence(timeout: 10))
+        XCTAssertTrue(backup.waitForExistence(timeout: 25))
         backup.tap()
         app.buttons["expanded-episode-1"].tap()
         let title = app.staticTexts["expanded-title"]

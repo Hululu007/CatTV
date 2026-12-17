@@ -14,11 +14,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare iPad test project
+      - name: Install XcodeGen for iPad
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          brew install xcodegen
+          brew install xcodegen || { sleep 15 && brew install xcodegen; }
+      - name: Prepare iPad test project
+        run: |
           swift ios/scripts/prepare-app-icon.swift
           swift ios/scripts/generate-test-video.swift
           cd ios
@@ -56,7 +58,8 @@ jobs:
       - name: Install XcodeGen
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
-        run: brew install xcodegen
+        run: |
+          brew install xcodegen || { sleep 15 && brew install xcodegen; }
       - name: Prepare app icon from Android artwork
         run: swift ios/scripts/prepare-app-icon.swift
       - name: Generate CI-only media fixture

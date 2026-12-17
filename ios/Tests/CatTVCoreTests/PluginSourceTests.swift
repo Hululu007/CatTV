@@ -1,7 +1,22 @@
 import XCTest
-import CatTVCore
+@testable import CatTVCore
 
 final class PluginSourceTests: XCTestCase {
+    func testChartIsNotCountedAsFullPlayback() throws {
+        let sites = (0..<97).map { ["key": String($0), "type": "3", "api": $0 < 2 ? "csp_NewDouBanGuard" : "csp_Other"] }
+        let config = try SourceConfiguration.decode(JSONSerialization.data(withJSONObject: ["sites": sites]))
+        XCTAssertTrue(config.sites.filter(\.canLoadCatalog).isEmpty)
+        XCTAssertEqual(config.sites.filter(\.isDouban).count, 2)
+        let list = Data(#"{"subject_collection_items":[{"id":"22","title":"Test","type":"tv","pic":{"large":"poster"}}],"total":21}"#.utf8)
+        let page = try DoubanCatalog.decode(list, detail: nil)
+        XCTAssertEqual(page.videos.first?.id, "tv:22")
+        XCTAssertEqual(page.pageCount, 2)
+        XCTAssertEqual(try DoubanCatalog.request(["ids":"tv:22"]).url?.lastPathComponent, "22")
+        XCTAssertThrowsError(try DoubanCatalog.request(["ids":"movie:../invalid"]))
+        let data = Data(#"{"id":"22","title":"Test","trailers":[{"video_url":"https://vt1.doubanio.com/test.mp4"},{"video_url":"https://invalid.example/a.mp4"}]}"#.utf8)
+        let detail = try DoubanCatalog.decode(data, detail: "tv:22")
+        XCTAssertEqual(detail.videos.first?.lines.first?.episodes.count, 1)
+    }
     func testAutomaticChecksStayOnOriginalServer() throws {
         let data = Data(#"""
         {"sites":[

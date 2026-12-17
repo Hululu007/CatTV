@@ -99,6 +99,10 @@ public actor CatalogRepository {
     private var extensionCache: [String: String] = [:]
     public init(session: URLSession = .shared) { self.session = session }
     public func request(site: SourceSite, parameters: [String: String] = [:]) async throws -> CatalogResponse {
+        if site.isDouban {
+            let data = try await transfer(DoubanCatalog.request(parameters))
+            return try DoubanCatalog.decode(data, detail: parameters["ids"])
+        }
         let data = try await requestData(site: site, parameters: parameters)
         return try decode(data, type: site.type)
     }

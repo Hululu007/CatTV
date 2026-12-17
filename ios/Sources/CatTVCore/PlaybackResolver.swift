@@ -29,6 +29,10 @@ public actor PlaybackResolver {
         try await resolveResource(site: site, episode: episode, line: line).url
     }
     public func resolveResource(site: SourceSite, episode: Episode, line: String, parser: ParserEndpoint? = nil) async throws -> ResolvedPlayback {
+        if site.isDouban {
+            guard let url = DoubanCatalog.trailer(episode.address) else { throw SourceError.invalidURL }
+            return ResolvedPlayback(url: url, headers: [:])
+        }
         var requiresWeb = false
         var headers = site.headers
         var address = episode.address

@@ -43,6 +43,9 @@ struct RootView: View {
             NavigationStack {
                 ScrollView {
                     VStack(spacing: 12) {
+                        if library.site?.isDouban == true {
+                            Text("豆瓣榜单 · 仅提供资料和预告片").font(.footnote).foregroundStyle(.secondary)
+                        }
                         if library.busy { ProgressView().padding() }
                         if library.configuration == nil {
                             Button("前往配置中心导入影视源") { selectedTab = 3 }.padding(24)
@@ -104,7 +107,7 @@ struct RootView: View {
                             Button { search = ""; showSearch = true } label: { Image(systemName: "magnifyingglass").font(.system(size: 20)) }.accessibilityLabel("搜索")
                         }
                     }
-                    .sheet(isPresented: $showSearch) { GlobalSearchView(initialQuery: search, sites: library.configuration?.sites ?? []) }
+                    .sheet(isPresented: $showSearch) { GlobalSearchView(initialQuery: search, sites: library.searchSites) }
                     .refreshable { library.load() }
                     .task { if !library.busy && library.videos.isEmpty && library.catalogFailure == nil { library.load() } }
             }
@@ -305,7 +308,13 @@ struct DetailView: View {
             if let source {
                 Button(userLibrary.isFollowing(source: source, video: video) ? "取消追剧" : "追剧") { userLibrary.toggleFollowing(source: source, video: video) }
             }
-            if let parsers = source?.parsers, !parsers.isEmpty {
+            if source?.isDouban == true {
+                if video.lines.isEmpty { Text("暂无预告片").foregroundStyle(.secondary) }
+                if let id = video.id.split(separator: ":").last, id.allSatisfy(\.isNumber),
+                   let url = URL(string: "https://movie.douban.com/subject/\(id)/") {
+                    Link("在豆瓣查看详情与观看平台", destination: url)
+                }
+            } else if let parsers = source?.parsers, !parsers.isEmpty {
                 Menu(selectedParser?.name ?? "自动解析") {
                     Button("自动解析") { selectedParser = nil }
                     ForEach(parsers) { parser in Button(parser.name) { selectedParser = parser } }

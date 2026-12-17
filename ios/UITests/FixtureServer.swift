@@ -86,7 +86,8 @@ final class FixtureServer: @unchecked Sendable {
                     embedded["type"] = 3
                     embedded["api"] = "csp_TestCatalog"
                     embedded["ext"] = ["api": "./api.php/provide/vod/"]
-                    output["sites"] = other + [embedded]
+                    let plugins: [[String: Any]] = (1...95).map { ["key": "extra\($0)", "name": "Plugin \($0)", "type": 3, "api": "csp_Test"] }
+                    output["sites"] = other + plugins + [embedded]
                 }
                 send(connection, data: try JSONSerialization.data(withJSONObject: output), mime: "application/json", headOnly: method == "HEAD")
             case "/api", "/api.php/provide/vod/", "/api.php/provide/vod":

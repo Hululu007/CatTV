@@ -40,6 +40,43 @@ struct CatTVApp: App {
         }
     }
 }
+private struct SourcePicker: View {
+    let sites: [SourceSite]
+    let current: String?
+    let select: (SourceSite) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var matches: [SourceSite] {
+        let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return word.isEmpty ? sites : sites.filter {
+            $0.name.localizedCaseInsensitiveContains(word) || $0.key.localizedCaseInsensitiveContains(word)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if matches.isEmpty { Text("没有匹配的影视源").foregroundStyle(.secondary) }
+                ForEach(matches) { site in
+                    Button { select(site); dismiss() } label: {
+                        HStack {
+                            Text(site.name).foregroundStyle(.primary)
+                            Spacer()
+                            Text(site.isDouban ? "榜单与预告" : site.biliCategories != nil ? "哔哩分类" : site.canLoadCatalog ? "直连" : "待适配")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if site.key == current { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("source-row-\(site.key)")
+                }
+            }
+            .navigationTitle("影视源（\(sites.count)）").navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索全部影视源")
+            .toolbar { Button("关闭") { dismiss() }.accessibilityIdentifier("source-close") }
+        }
+    }
+}
+
 struct RootView: View {
     @AppStorage("CatTV.layout") private var mode = "auto"
     @AppStorage("CatTV.homeColumns") private var posters = 0
@@ -50,6 +87,8 @@ struct RootView: View {
     @State private var showFilters = false
     @State private var showSearch = false
     @State private var showLive = false
+    @State private var showSources = false
+    @State private var pendingSite: SourceSite?
     var body: some View {
         GeometryReader { proxy in
             tabs(WindowLayout(width: proxy.size.width, height: proxy.size.height, mode: mode, posters: posters))
@@ -147,6 +186,11 @@ struct RootView: View {
                     .frame(maxWidth: layout.navigationWidth.map { CGFloat($0 + 32) })
             }
         }.sheet(isPresented: $showLive) { LiveView() }
+        .sheet(isPresented: $showSources, onDismiss: {
+            if let selected = pendingSite { pendingSite = nil; library.select(selected) }
+        }) {
+            SourcePicker(sites: library.configuration?.sites ?? [], current: library.site?.key) { pendingSite = $0 }
+        }
         .sheet(item: $library.pluginToInspect) { site in
             PluginSourceView(site: site) { selectedTab = 3 }
         }
@@ -176,16 +220,9 @@ struct RootView: View {
     private var sourceSelector: some View {
         Group {
             if let configuration = library.configuration, !configuration.sites.isEmpty {
-                Menu {
-                    ForEach(configuration.sites.filter { $0.canLoadCatalog || $0.nativePlugin }) { site in
-                        Button(site.isDouban ? "豆瓣榜单 · " + site.name : site.name) { library.select(site) }
-                    }
-                    Menu("其他插件与诊断") {
-                        ForEach(configuration.sites.filter { !$0.canLoadCatalog && !$0.nativePlugin }) { site in
-                            Button(site.name) { library.select(site) }
-                        }
-                    }
-                } label: { sourceLabel(library.site?.isDouban == true ? "豆瓣榜单" : (library.site?.name ?? "选择影视源")) }
+                Button { showSources = true } label: {
+                    sourceLabel(library.site?.isDouban == true ? "豆瓣榜单" : (library.site?.name ?? "选择影视源"))
+                }.accessibilityIdentifier("source-picker")
             } else { Button { selectedTab = 3 } label: { sourceLabel("配置中心") } }
         }
     }

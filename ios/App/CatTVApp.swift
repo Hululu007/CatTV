@@ -49,7 +49,17 @@ struct RootView: View {
                         } else if library.configuration?.sites.isEmpty == true {
                             Text("当前配置为直播源，请打开直播").foregroundStyle(.secondary).padding(24)
                         } else if library.site == nil {
-                            Text("配置已保存，但没有兼容的点播站点。安卓插件源暂不支持，请在配置中心切换接口。").foregroundStyle(.secondary).padding(24)
+                            Text("配置已保存，暂未找到可直接加载的点播接口。点选站点查看插件类型和可用地址。").foregroundStyle(.secondary).padding(.horizontal, 24)
+                            ForEach(library.configuration?.sites ?? []) { site in
+                                Button { library.select(site) } label: {
+                                    HStack {
+                                        Text(site.name).lineLimit(1)
+                                        Spacer()
+                                        Text(site.pluginKind).foregroundStyle(.secondary)
+                                        Image(systemName: "chevron.right")
+                                    }.padding(14).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                                }.buttonStyle(.plain).padding(.horizontal, 16).accessibilityIdentifier("plugin-site-\(site.key)")
+                            }
                             Button("打开配置中心") { selectedTab = 3 }
                         } else if let message = library.catalogFailure {
                             Text(message).foregroundStyle(.secondary).padding(.horizontal)
@@ -109,6 +119,9 @@ struct RootView: View {
                     .frame(maxWidth: layout.navigationWidth.map { CGFloat($0 + 32) })
             }
         }.sheet(isPresented: $showLive) { LiveView() }
+        .sheet(item: $library.pluginToInspect) { site in
+            PluginSourceView(site: site) { selectedTab = 3 }
+        }
     }
     private var categoryTabs: some View {
         ScrollView(.horizontal, showsIndicators: false) {

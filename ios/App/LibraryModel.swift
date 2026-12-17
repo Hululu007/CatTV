@@ -18,6 +18,7 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var subscriptionChoices: [SubscriptionChoice] = []
     @Published private(set) var importMessage: String?
     @Published private(set) var catalogFailure: String?
+    @Published var pluginToInspect: SourceSite?
     private let configurations = ConfigurationRepository()
     private let catalog = CatalogRepository()
     private var requestTask: Task<Void, Never>?
@@ -135,6 +136,10 @@ final class LibraryModel: ObservableObject {
     private func resetAndLoad() { categories = []; filters = [:]; query = CatalogQuery(); load() }
     func select(_ selected: SourceSite?) {
         guard let selected else { return }
+        if selected.type == 3 {
+            pluginToInspect = selected
+            return
+        }
         guard selected.canLoadCatalog else {
             error = "该站点类型为 \(selected.type)，当前 iOS 版无法直接加载。请改选 XML、JSON 或兼容的扩展接口。"
             return

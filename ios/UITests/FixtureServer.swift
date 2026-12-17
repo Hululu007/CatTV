@@ -74,15 +74,22 @@ final class FixtureServer: @unchecked Sendable {
             case "/warehouse.json":
                 let warehouse = #"{"urls":[{"name":"CI Subscription","url":"./mixed.json"}]}"#
                 send(connection, data: Data(warehouse.utf8), mime: "application/json", headOnly: method == "HEAD")
+            case "/plugin-only.json":
+                let config = #"{"sites":[{"key":"plugin","name":"CI Plugin","api":"csp_Test","type":3,"ext":"./config.json"}]}"#
+                send(connection, data: Data(config.utf8), mime: "application/json", headOnly: method == "HEAD")
             case "/config.json", "/mixed.json":
                 let config: [String: Any] = ["sites": [["key": "fixture", "name": "CI Fixture Source", "type": 1, "timeout": 90, "api": baseURL + "/api", "playUrl": baseURL + "/parser?url="]], "lives": [["name": "CI Live", "epg": baseURL + "/epg?name={name}&date={date}", "channels": [["name": "CI Live Channel", "urls": [baseURL + "/test.mp4"]]]]]]
                 var output = config
                 if path == "/mixed.json", let sites = config["sites"] as? [[String: Any]] {
                     let other: [[String: Any]] = [["name": "Incomplete"], ["key": "plugin", "type": 3, "api": "csp_Test"]]
-                    output["sites"] = other + sites
+                    var embedded = sites[0]
+                    embedded["type"] = 3
+                    embedded["api"] = "csp_TestCatalog"
+                    embedded["ext"] = ["api": "./api.php/provide/vod/"]
+                    output["sites"] = other + [embedded]
                 }
                 send(connection, data: try JSONSerialization.data(withJSONObject: output), mime: "application/json", headOnly: method == "HEAD")
-            case "/api":
+            case "/api", "/api.php/provide/vod/", "/api.php/provide/vod":
                 let item: [String: Any] = ["vod_id": "fixture-1", "vod_name": "CI Fixture Video", "vod_pic": baseURL + "/poster.png", "vod_remarks": "CI generated test media", "vod_year": 2026, "vod_content": "<p>CI-only generated media. Not bundled in the app.</p>", "vod_play_from": "Fixture Line$$$Backup", "vod_play_url": "Episode 1$fixture-video$$$Episode 1$fixture-alt#Episode 2$fixture-next"]
                 let isDetail = URLComponents(string: String(parts[1]))?.queryItems?.contains(where: { $0.name == "ids" }) == true
                 let items = isDetail ? [item] : (1...36).map { index in

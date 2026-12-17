@@ -86,6 +86,9 @@ public struct SourceConfiguration: Codable, Equatable, Sendable {
             }
         }
         for index in configuration.sites.indices {
+            if let direct = configuration.sites[index].directCatalog(baseURL: baseURL) {
+                configuration.sites[index] = direct
+            }
             if let parsers = configuration.parses { configuration.sites[index].parsers = parsers }
         }
         return configuration

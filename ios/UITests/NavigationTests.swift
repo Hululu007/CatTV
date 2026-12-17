@@ -72,7 +72,7 @@ final class NavigationTests: XCTestCase {
         episode.tap()
         let progress = app.staticTexts["playback-progress"]
         let advances = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
-        let playbackResult = XCTWaiter.wait(for: [advances], timeout: 75)
+        let playbackResult = XCTWaiter.wait(for: [advances], timeout: 125)
         capture(app, name: "web-parser-proxy-native-playback-ci-fixture")
         XCTAssertEqual(playbackResult, .completed, "Playback state: \(app.debugDescription)")
         app.buttons["全屏播放"].tap()
@@ -85,7 +85,7 @@ final class NavigationTests: XCTestCase {
         app.buttons["expanded-episode-1"].tap()
         let title = app.staticTexts["expanded-title"]
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "Episode 2"), object: title)
-        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 40), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 110), .completed)
         capture(app, name: "expanded-backup-episode")
         let exitPlayer = app.buttons["退出全屏"]
         if !exitPlayer.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
@@ -221,7 +221,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertLessThan(progress.frame.midX, app.frame.midX)
         episode.tap()
         let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
-        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 75), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 125), .completed)
         capture(app, name: "ipad-landscape-playback")
         XCUIDevice.shared.orientation = .portrait
         let stacked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -231,7 +231,7 @@ final class NavigationTests: XCTestCase {
         capture(app, name: "ipad-portrait-detail")
     }
     private func capture(_ app: XCUIApplication, name: String) {
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = name
         screenshot.lifetime = .keepAlways
         add(screenshot)

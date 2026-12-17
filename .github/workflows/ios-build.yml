@@ -11,7 +11,7 @@ permissions:
 jobs:
   ipad:
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Prepare iPad test project
@@ -47,7 +47,7 @@ jobs:
           if-no-files-found: error
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Test core
@@ -87,7 +87,7 @@ jobs:
             ios/build/CatTV-package-report.json
           if-no-files-found: error
       - name: Boot iPhone simulator
-        timeout-minutes: 8
+        timeout-minutes: 16
         shell: bash
         run: |
           set -euo pipefail

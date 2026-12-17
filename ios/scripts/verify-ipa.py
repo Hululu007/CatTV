@@ -16,6 +16,9 @@ def verify(path):
             raise ValueError('IPA must contain exactly one Payload/*.app/Info.plist')
         plist = plistlib.loads(archive.read(plists[0]))
         root = plists[0].removesuffix('Info.plist')
+        logo = Path(__file__).resolve().parents[2] / 'app/src/main/res/drawable/cattv_logo_clear.webp'
+        if archive.read(root + logo.name) != logo.read_bytes():
+            raise ValueError('Home logo differs from the Android source artwork')
         binary = archive.read(root + plist['CFBundleExecutable'])
         magic, cpu = struct.unpack_from('<II', binary)
         if magic != 0xFEEDFACF or cpu != 0x0100000C:

@@ -119,10 +119,13 @@ struct RootView: View {
         }
     }
     private func sourceLabel(_ name: String) -> some View {
-        HStack(spacing: 7) {
-            Image("cattv_home_logo").resizable().renderingMode(.original).scaledToFit().frame(width: 26, height: 26)
+        HStack(spacing: 0) {
+            if let logo = UIImage(named: "cattv_logo_clear.webp") {
+                Image(uiImage: logo).resizable().renderingMode(.original).scaledToFit()
+                    .frame(width: 26, height: 26).padding(.trailing, 6).accessibilityHidden(true)
+            }
             Text(name).font(.system(size: 14, weight: .medium)).lineLimit(1)
-            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).padding(.leading, 7)
         }.padding(.horizontal, 10).padding(.vertical, 6).background { CatGlassSurface(shape: Capsule()) }.foregroundStyle(.primary)
     }
 }

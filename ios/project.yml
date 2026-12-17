@@ -14,7 +14,10 @@ targets:
   CatTV:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - path: App
+      - path: ../app/src/main/res/drawable/cattv_logo_clear.webp
+        buildPhase: resources
     dependencies:
       - package: CatTVCore
     settings:

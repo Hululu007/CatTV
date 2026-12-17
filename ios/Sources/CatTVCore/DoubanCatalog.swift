@@ -7,9 +7,35 @@ public extension SourceSite {
 }
 
 enum DoubanCatalog {
+    static let charts = [
+        ("movie", "热门电影", "movie_hot_gaia"), ("tv", "热门剧集", "tv_hot"),
+        ("variety", "综艺", "tv_variety_show"), ("animation", "动漫", "tv_animation"),
+        ("documentary", "纪录片", "tv_documentary"), ("domestic", "国产剧", "tv_domestic"),
+        ("american", "美剧", "tv_american"), ("korean", "韩剧", "tv_korean"),
+        ("japanese", "日剧", "tv_japanese"), ("latest", "近期热门", "movie_latest"),
+        ("score", "高分电影", "movie_score"), ("top250", "Top 250", "movie_top250"),
+        ("showing", "影院热映", "movie_showing"), ("soon", "即将上映", "movie_soon"),
+        ("weekly", "一周口碑", "movie_weekly_best"), ("trending", "实时热门", "movie_real_time_hotest")
+    ]
+
+    static func merge(_ pages: [CatalogResponse], page: Int) throws -> CatalogResponse {
+        guard let first = pages.first else { throw SourceError.invalidConfiguration("豆瓣榜单暂时无法加载，请稍后重试") }
+        var seen = Set<String>()
+        var videos: [Video] = []
+        for i in 0..<(pages.map { $0.videos.count }.max() ?? 0) {
+            for section in pages where i < section.videos.count {
+                let video = section.videos[i]
+                if seen.insert(video.id).inserted { videos.append(video) }
+            }
+        }
+        return CatalogResponse(videos: videos, categories: first.categories, page: page,
+                               pageCount: pages.compactMap(\.pageCount).max() ?? page)
+    }
+
     static func request(_ parameters: [String: String]) throws -> URLRequest {
         let page = min(1000, max(1, Int(parameters["pg"] ?? "") ?? 1))
-        var path = parameters["t"] == "tv" ? "subject_collection/tv_hot/items" : "subject_collection/movie_hot_gaia/items"
+        let chart = charts.first { $0.0 == (parameters["t"] ?? "movie") } ?? charts[0]
+        var path = "subject_collection/\(chart.2)/items"
         var items = [URLQueryItem(name: "start", value: String((page - 1) * 20)), URLQueryItem(name: "count", value: "20")]
         if let id = parameters["ids"] {
             guard id.range(of: #"^(tv|movie):[0-9]+$"#, options: .regularExpression) != nil else { throw SourceError.invalidURL }
@@ -62,7 +88,7 @@ enum DoubanCatalog {
             video["vod_play_url"] = episodes.joined(separator: "#")
             return video
         }
-        let categories = [["type_id":"movie", "type_name":"热门电影"], ["type_id":"tv", "type_name":"热门剧集"]]
+        let categories = charts.map { ["type_id": $0.0, "type_name": $0.1] }
         let total = min(20000, max(0, root["total"] as? Int ?? list.count))
         let result: Row = ["class": categories, "list": list, "pagecount": (total + 19) / 20]
         return try JSONDecoder().decode(CatalogResponse.self, from: JSONSerialization.data(withJSONObject: result))

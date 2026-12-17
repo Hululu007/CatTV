@@ -73,6 +73,13 @@ public struct CatalogResponse: Decodable, Sendable {
     public let filters: [String: [CatalogFilter]]
     public let page: Int
     public let pageCount: Int?
+    init(videos: [Video], categories: [VideoCategory], page: Int, pageCount: Int) {
+        self.videos = videos
+        self.categories = categories
+        self.filters = [:]
+        self.page = page
+        self.pageCount = pageCount
+    }
     enum CodingKeys: String, CodingKey { case videos = "list", categories = "class", filters, page, pageCount = "pagecount" }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -97,6 +104,28 @@ public struct CatalogResponse: Decodable, Sendable {
 public actor CatalogRepository {
     private let session: URLSession
     private var extensionCache: [String: String] = [:]
+    private var chartLimits: [String: Int] = [:]
+
+    private func doubanHome(page: Int) async throws -> CatalogResponse {
+        if page == 1 { chartLimits.removeAll() }
+        let keys = DoubanCatalog.charts.prefix(4).map { $0.0 }.filter { page <= (chartLimits[$0] ?? Int.max) }
+        var results: [String: CatalogResponse] = [:]
+        await withTaskGroup(of: (String, CatalogResponse?).self) { group in
+            for key in keys {
+                group.addTask {
+                    do {
+                        let request = try DoubanCatalog.request(["t": key, "pg": String(page)])
+                        let data = try await self.transfer(request)
+                        return (key, try DoubanCatalog.decode(data, detail: nil))
+                    } catch { return (key, nil) }
+                }
+            }
+            for await (key, response) in group { results[key] = response }
+        }
+        try Task.checkCancellation()
+        for (key, result) in results { chartLimits[key] = result.pageCount }
+        return try DoubanCatalog.merge(keys.compactMap { results[$0] }, page: page)
+    }
     public init(session: URLSession = .shared) { self.session = session }
     public func request(site: SourceSite, parameters: [String: String] = [:]) async throws -> CatalogResponse {
         if let url = site.biliCategories {
@@ -118,6 +147,9 @@ public actor CatalogRepository {
             }
         }
         if site.isDouban {
+            if parameters["t"] == nil && parameters["wd"] == nil && parameters["ids"] == nil {
+                return try await doubanHome(page: max(1, Int(parameters["pg"] ?? "") ?? 1))
+            }
             let data = try await transfer(DoubanCatalog.request(parameters))
             return try DoubanCatalog.decode(data, detail: parameters["ids"])
         }

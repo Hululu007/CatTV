@@ -134,7 +134,7 @@ struct RootView: View {
                         } else if !library.busy && library.videos.isEmpty {
                             Text("暂无内容，请切换分类或影视源").foregroundStyle(.secondary).padding(24)
                         }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: layout.columns), spacing: 16) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: layout.columns), spacing: 16) {
                             ForEach(library.videos) { video in
                                 CatalogTile(video: video, source: library.site)
                                     .onAppear { library.prefetchIfNeeded(visibleID: video.id) }

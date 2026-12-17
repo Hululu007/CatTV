@@ -2,6 +2,26 @@ import XCTest
 @testable import CatTVCore
 
 final class PluginSourceTests: XCTestCase {
+    func testHomePagingAndMixedCharts() throws {
+        let parameters = try CatalogQuery(page: 2).parameters(type: 3)
+        XCTAssertEqual(parameters["pg"], "2")
+        XCTAssertNil(parameters["ac"])
+        let urls = try DoubanCatalog.charts.map { chart in
+            try XCTUnwrap(DoubanCatalog.request(["t": chart.0, "pg": "2"]).url)
+        }
+        XCTAssertEqual(Set(urls).count, 16)
+        XCTAssertTrue(urls.allSatisfy { $0.query?.contains("start=20&count=20") == true })
+        let a = Data(#"{"total":100,"subject_collection_items":[{"id":"1","title":"A"},{"id":"2","title":"B"}]}"#.utf8)
+        let b = Data(#"{"total":30,"subject_collection_items":[{"id":"3","title":"C","type":"tv"},{"id":"2","title":"B"}]}"#.utf8)
+        let pages = try [a, b].map { try DoubanCatalog.decode($0, detail: nil) }
+        let home = try DoubanCatalog.merge(pages, page: 2)
+        XCTAssertEqual(home.videos.map(\.name), ["A", "C", "B"])
+        XCTAssertEqual(home.categories.count, 16)
+        XCTAssertEqual(home.pageCount, 5)
+        XCTAssertEqual(home.page, 2)
+        XCTAssertThrowsError(try DoubanCatalog.merge([], page: 1))
+    }
+
     func testBiliCategoriesAndOfficialPlayer() throws {
         let data = Data(#"{"class":[{"type_id":"word","type_name":"category"}]}"#.utf8)
         let categories = try BiliCatalog.categories(data)

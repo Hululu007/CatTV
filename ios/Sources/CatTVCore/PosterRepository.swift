@@ -6,11 +6,19 @@ public actor PosterRepository {
     public init(session: URLSession = .shared) { self.session = session }
     public static func makeRequest(address: String, site: SourceSite?) throws -> URLRequest {
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = site.flatMap { URL(string: $0.api) }
+        let base = site.flatMap { $0.nativePlugin ? nil : URL(string: $0.api) }
         guard !trimmed.isEmpty, let url = URL(string: trimmed, relativeTo: base)?.absoluteURL,
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { throw SourceError.invalidConfiguration("海报地址无效") }
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
+        // Native catalogs use provider-owned artwork, not the plugin's credentials.
+        if site?.nativePlugin == true {
+            if site?.isDouban == true, url.scheme?.lowercased() == "https",
+               url.host?.lowercased().hasSuffix(".doubanio.com") == true {
+                request.setValue("https://m.douban.com/movie/", forHTTPHeaderField: "Referer")
+            }
+            return request
+        }
         for (name, value) in site?.headers ?? [:] {
             let lower = name.lowercased()
             if lower == "host" { continue }

@@ -1,6 +1,26 @@
 import SwiftUI
 import CatTVCore
 
+private struct SearchPoster: View {
+    let address: String
+    let site: SourceSite
+    @StateObject private var poster = PosterModel()
+
+    var body: some View {
+        ZStack {
+            Color.secondary.opacity(0.15)
+            if let image = poster.image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if poster.failure != nil {
+                Image(systemName: "exclamationmark.triangle")
+            }
+        }
+        .task(id: try? PosterRepository.makeRequest(address: address, site: site)) {
+            await poster.load(address: address, source: site)
+        }
+    }
+}
+
 @MainActor
 final class GlobalSearchModel: ObservableObject {
     @Published private(set) var results: [SearchSourceResult] = []
@@ -63,8 +83,7 @@ struct GlobalSearchView: View {
                         ForEach(result.videos) { video in
                             NavigationLink { DetailView(summary: video, source: result.site) } label: {
                                 HStack(spacing: 12) {
-                                    AsyncImage(url: URL(string: video.poster, relativeTo: URL(string: result.site.api))?.absoluteURL) { image in image.resizable().scaledToFill() }
-                                        placeholder: { Color.secondary.opacity(0.15) }
+                                    SearchPoster(address: video.poster, site: result.site)
                                         .frame(width: 60, height: 90).clipped().clipShape(RoundedRectangle(cornerRadius: 10))
                                     VStack(alignment: .leading, spacing: 6) {
                                         Text(video.name).lineLimit(2)

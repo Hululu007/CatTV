@@ -4,11 +4,8 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
-import com.github.avbox.osc.io.FileUtils
 import com.github.avbox.osc.util.AppContextHolder
 
-import java.io.File
-import java.io.IOException
 
 object AppDataManager {
     private const val DB_FILE_VERSION = 4
@@ -46,35 +43,5 @@ object AppDataManager {
             }
             return requireNotNull(dbInstance) { "database instance not created" }
         }
-    }
-
-    @JvmStatic
-    @Throws(IOException::class)
-    fun backup(path: File): Boolean {
-        dbInstance?.close()
-        dbInstance = null
-        val db = requireNotNull(AppContextHolder.context()) { "app context not initialized" }.getDatabasePath(dbPath())
-        return if (db.exists()) {
-            FileUtils.copyFile(db, path)
-            true
-        } else {
-            false
-        }
-    }
-
-    @JvmStatic
-    @Throws(IOException::class)
-    fun restore(path: File): Boolean {
-        dbInstance?.close()
-        dbInstance = null
-        val db = requireNotNull(AppContextHolder.context()) { "app context not initialized" }.getDatabasePath(dbPath())
-        if (db.exists()) {
-            db.delete()
-        }
-        if (!db.parentFile.exists()) {
-            db.parentFile.mkdirs()
-        }
-        FileUtils.copyFile(path, db)
-        return true
     }
 }

@@ -251,13 +251,16 @@ object TmdbApi {
 
     suspend fun recommendations(apiKey: String, apiBase: String, mediaType: String, id: Int): List<TmdbSearchHit> {
         if (id <= 0 || mediaType !in listOf(MEDIA_MOVIE, MEDIA_TV) || apiKey.isBlank()) return emptyList()
-        val url = apiBaseUrl(apiBase) + "/" + API_PATH + "/$mediaType/$id/recommendations"
+        suspend fun fetch(section: String): List<TmdbSearchHit> {
+        val url = apiBaseUrl(apiBase) + "/" + API_PATH + "/$mediaType/$id/$section"
         val response = Http.getRaw(url, authInit(apiKey) {
             params("language", searchLanguage())
             params("page", "1")
         })
         if (response.code !in HTTP_SUCCESS_MIN..HTTP_SUCCESS_MAX) throw HttpException(response.code)
-        return parseRecommendationHits(String(response.body, Charsets.UTF_8), mediaType)
+        return parseRecommendationHits(String(response.body, Charsets.UTF_8), mediaType).filterNot { it.id == id }
+        }
+        return fetch("recommendations").ifEmpty { fetch("similar") }
     }
 
     internal fun parseRecommendationHits(json: String, mediaType: String): List<TmdbSearchHit> {
@@ -310,7 +313,28 @@ object TmdbApi {
             overview = root.stringOrNull("overview").orEmpty(),
             releaseDate = root.stringOrNull("release_date")?.takeIf { it.isNotBlank() }
                 ?: root.stringOrNull("first_air_date"),
-            rating = root.doubleOrNull("vote_average") ?: 0.0,
+            rating = root.get("vote_average")?.takeIf { it.isJsonPrimitive }?.asString
+                ?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 } ?: 0.0,
+            suggestions = sequenceOf("recommendations", "similar").mapNotNull { key ->
+                root.get(key)?.takeIf { it.isJsonObject }?.let {
+                parseRecommendationHits(it.toString(),if(root.has("first_air_date")) MEDIA_TV else MEDIA_MOVIE)
+                    .filterNot { hit -> hit.id==root.intOrNull("id") }.take(12)
+                }
+            }.firstOrNull { it.isNotEmpty() } ?: if (root.has("similar")) emptyList() else null,
+            badgeCompanies = root.arrayOrNull("production_companies")?.mapNotNull { element ->
+                val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                obj.intOrNull("id")?.let { it.toString() to obj.stringOrNull("name").orEmpty() }
+            }?.toMap(),
+            badgeCompanyLogos = root.arrayOrNull("production_companies")?.mapNotNull { element ->
+                val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                val id = obj.intOrNull("id") ?: return@mapNotNull null
+                val path = obj.stringOrNull("logo_path")?.takeIf { it.startsWith("/") && it.length > 1 } ?: return@mapNotNull null
+                id.toString() to path
+            }?.toMap().orEmpty(),
+            badgeNetworks = root.arrayOrNull("networks")?.mapNotNull { element ->
+                val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                obj.intOrNull("id")?.let { it.toString() to obj.stringOrNull("name").orEmpty() }
+            }?.toMap(),
             genres = root.arrayOrNull(GENRES_KEY)?.mapNotNull { element ->
                 if (!element.isJsonObject) null else element.asJsonObject.stringOrNull("name")
             }.orEmpty(),
@@ -722,7 +746,7 @@ object TmdbApi {
             val url = apiBaseUrl(apiBaseUrl) + "/" + API_PATH + "/" + mediaType + "/" + id
             val response = Http.getRaw(url, authInit(apiKey) {
                 params("language", searchLanguage())
-                params("append_to_response", CREDITS_KEY + ",release_dates,content_ratings")
+                params("append_to_response", CREDITS_KEY + ",release_dates,content_ratings,recommendations,similar")
             })
             val text = String(response.body, Charsets.UTF_8)
             if (response.code !in HTTP_SUCCESS_MIN..HTTP_SUCCESS_MAX) {

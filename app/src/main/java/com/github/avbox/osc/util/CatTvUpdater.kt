@@ -38,26 +38,30 @@ object CatTvUpdater {
 
     suspend fun checkForUpdate(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
-            return@withContext checkPublishedManifest(context)
+            checkMobileReleases(context)
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
             AppLog.e("CatTvUpdater", error)
+            checkPublishedManifest(context)
         }
+    }
+
+    private fun checkMobileReleases(context: Context): UpdateInfo? {
         val connection = (URL(RELEASE_API).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12000
+            connectTimeout = 6000
             readTimeout = 12000
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("User-Agent", "CatTV-Android")
         }
         try {
-            if (connection.responseCode == 404) return@withContext null
+            if (connection.responseCode == 404) error("Release API unavailable")
             check(connection.responseCode == 200) { "GitHub 返回状态 ${connection.responseCode}" }
             val releases = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
-            val json = selectMobileRelease(releases) ?: return@withContext null
-            if (json.optBoolean("draft") || json.optBoolean("prerelease")) return@withContext null
+            val json = selectMobileRelease(releases) ?: return null
+            if (json.optBoolean("draft") || json.optBoolean("prerelease")) return null
             val version = json.optString("tag_name").trimStart('v', 'V')
-            if (!isNewerVersion(version, BuildConfig.VERSION_NAME)) return@withContext null
+            if (!isNewerVersion(version, BuildConfig.VERSION_NAME)) return null
             val assets = json.getJSONArray("assets")
             val coexist = context.packageName == "com.cattv.mobile"
             for (i in 0 until assets.length()) {
@@ -72,7 +76,7 @@ object CatTvUpdater {
                 val size = asset.optLong("size", 0L)
                 if (!url.startsWith("https://github.com/cx342662/CatTV/releases/download/") ||
                     size !in 1..MAX_APK_BYTES) continue
-                return@withContext UpdateInfo(version, url, digest.substringAfter(':'), size, json.optString("body"))
+                return UpdateInfo(version, url, digest.substringAfter(':'), size, json.optString("body"))
             }
             error("此版本没有带 SHA-256 校验的 APK，请联系维护者")
         } finally {
@@ -104,54 +108,86 @@ object CatTvUpdater {
         }
     }
 
+    internal fun downloadUrls(url: String, accelerated: Boolean): List<String> {
+        require(url.startsWith("https://github.com/cx342662/CatTV/releases/download/"))
+        val publicApk = url.endsWith(".apk", ignoreCase = true) && url.none { it in "?#@" }
+        return if (accelerated && publicApk) listOf("https://gh-proxy.com/$url", url) else listOf(url)
+    }
+
+    internal suspend fun <T> downloadWithFallback(url: String, accelerated: Boolean,
+        attempt: suspend (String) -> T): T {
+        val routes = downloadUrls(url, accelerated)
+        for (route in routes.dropLast(1)) {
+            try {
+                return attempt(route)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                AppLog.e("CatTvUpdater", error)
+            }
+        }
+        return attempt(routes.last())
+    }
+
     suspend fun downloadAndInstall(
         context: Context,
         update: UpdateInfo,
+        accelerated: Boolean = true,
+        onRoute: (String) -> Unit = {},
         onProgress: (Int) -> Unit,
     ) = downloadLock.withLock {
         val apk = withContext(Dispatchers.IO) {
             val file = File(context.externalCacheDir ?: context.cacheDir, "cattv-update.apk")
-            val con = (URL(update.assetUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 30000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "CatTV-Android")
-            }
-            try {
-                check(con.responseCode == 200) { "下载失败，HTTP ${con.responseCode}" }
-                val sha = MessageDigest.getInstance("SHA-256")
-                var total = 0L
-                var progress = 0
-                con.inputStream.use { input ->
-                    file.outputStream().use { out ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            ensureActive()
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            total += n
-                            check(total <= MAX_APK_BYTES && total <= update.assetSize) { "APK 大小异常" }
-                            sha.update(buffer, 0, n)
-                            out.write(buffer, 0, n)
-                            val percent = (total * 100 / update.assetSize).toInt()
-                            if (percent != progress) {
-                                progress = percent
-                                withContext(Dispatchers.Main.immediate) { onProgress(percent) }
+            downloadWithFallback(update.assetUrl, accelerated) { route ->
+                withContext(Dispatchers.Main.immediate) {
+                    onRoute(route)
+                    onProgress(0)
+                }
+                val con = (URL(route).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = if (route == update.assetUrl) 15000 else 6000
+                    readTimeout = if (route == update.assetUrl) 30000 else 10000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "CatTV-Android")
+                }
+                try {
+                    check(con.responseCode == 200) { "下载失败，HTTP ${con.responseCode}" }
+                    val length = con.contentLength
+                    check(length < 0 || length.toLong() == update.assetSize) { "APK 大小异常" }
+                    val sha = MessageDigest.getInstance("SHA-256")
+                    var total = 0L
+                    var progress = 0
+                    con.inputStream.use { input ->
+                        file.outputStream().use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                check(total <= MAX_APK_BYTES && total <= update.assetSize) { "APK 大小异常" }
+                                sha.update(buffer, 0, n)
+                                out.write(buffer, 0, n)
+                                val percent = (total * 100 / update.assetSize).toInt()
+                                if (percent != progress) {
+                                    progress = percent
+                                    withContext(Dispatchers.Main.immediate) { onProgress(percent) }
+                                }
                             }
                         }
                     }
+                    check(total == update.assetSize) { "APK 文件下载不完整" }
+                    ensureActive()
+                    val actual = sha.digest().joinToString("") { "%02x".format(it) }
+                    check(actual.equals(update.expectedSha256, ignoreCase = true)) { "APK 校验失败" }
+                    verifyArchive(context, file)
+                    file
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
+                } finally {
+                    con.disconnect()
                 }
-                check(total == update.assetSize) { "APK 文件下载不完整" }
-                ensureActive()
-                val actual = sha.digest().joinToString("") { "%02x".format(it) }
-                check(actual.equals(update.expectedSha256, ignoreCase = true)) { "APK 校验失败" }
-                verifyArchive(context, file)
-                file
-            } catch (e: Exception) {
-                file.delete()
-                throw e
-            } finally {
-                con.disconnect()
             }
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)

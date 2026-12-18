@@ -63,6 +63,7 @@
                 <data android:mimeType="application/vnd.apple.mpegurl" />
             </intent-filter>
         </activity>
+        <service android:name=".runtime.node.LogVarService" android:process=":logvar" android:exported="false" />
         <service android:name=".runtime.node.NodeService" android:process=":catnode" android:exported="false" />
         <activity android:name=".ui.RuntimeActivity" android:exported="false" />
         <activity android:name=".ui.NodeConfigActivity" android:exported="false" />

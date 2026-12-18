@@ -4,6 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HeroImageSizeTest {
+    @Test fun cardResolutionTracksDisplayedPixels() {
+        assertEquals(PosterSize.THUMB, cardPosterSize(156,false))
+        assertEquals(PosterSize.LARGE, cardPosterSize(360,false))
+        assertEquals(PosterSize.FULL, cardPosterSize(781,false))
+        assertEquals(PosterSize.WIDE, cardPosterSize(1000,true))
+        assertEquals(PosterSize.FULL, cardPosterSize(1400,true))
+    }
 
     @Test
     fun posterStaysLargeUpToThreshold() {

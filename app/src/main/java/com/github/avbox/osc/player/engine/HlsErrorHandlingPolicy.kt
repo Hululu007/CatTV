@@ -8,10 +8,11 @@ import java.io.IOException
 class HlsErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-        if (isChunkError(loadErrorInfo.exception)) {
-            return RETRY_DELAY_MS
-        }
-        return super.getRetryDelayMsFor(loadErrorInfo)
+        val base = super.getRetryDelayMsFor(loadErrorInfo)
+        if (base == C.TIME_UNSET) return base
+        val status = (loadErrorInfo.exception as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        if (status == 401 || status == 403 || loadErrorInfo.errorCount > MAX_RETRIES) return C.TIME_UNSET
+        return maxOf(base, retryDelay(loadErrorInfo.errorCount))
     }
 
     override fun getMinimumLoadableRetryCount(dataType: Int): Int {
@@ -25,9 +26,6 @@ class HlsErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
         fallbackOptions: LoadErrorHandlingPolicy.FallbackOptions,
         loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo,
     ): LoadErrorHandlingPolicy.FallbackSelection? {
-        if (isChunkError(loadErrorInfo.exception)) {
-            return null
-        }
         return super.getFallbackSelectionFor(fallbackOptions, loadErrorInfo)
     }
 
@@ -35,6 +33,7 @@ class HlsErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
         const val MAX_RETRIES = 3
 
         const val RETRY_DELAY_MS = 500L
+        internal fun retryDelay(count: Int) = RETRY_DELAY_MS shl (count - 1).coerceIn(0, 2)
 
         @JvmStatic
         fun isChunkError(exception: Throwable?): Boolean = exception is IOException

@@ -80,6 +80,7 @@ class AudioFocusActions(private val target: AudioFocusTarget) {
     }
 
     fun onAbandon() {
+        pausedForLoss = false
         focusGranted = false
         startRequested = false
     }
@@ -115,8 +116,9 @@ class PlayerAudioFocus(context: Context, target: AudioFocusTarget) : AudioManage
     }
 
     fun abandonFocus() {
-        val manager = audioManager ?: return
+        handler.removeCallbacksAndMessages(null)
         actions.onAbandon()
+        val manager = audioManager ?: return
         manager.abandonAudioFocus(this)
     }
 }

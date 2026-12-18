@@ -53,7 +53,8 @@ internal fun DetailRatingBadges(ratings: Map<String, Double>, numberColor: Color
     val unavailable = stringResource(R.string.detail_rating_unavailable)
     val display = com.github.avbox.osc.util.RatingDisplaySettings
     val badges = RatingBadge.entries.filter { display.visible(it.source) }.sortedBy { display.order.indexOf(it.source) }.mapNotNull { badge ->
-        val number = ratings[badge.source]?.let(badge::formatted)
+        val raw = ratings[badge.source]
+        val number = (if (badge == RatingBadge.TMDB) tmdbDisplayScore(raw) else raw)?.let(badge::formatted)
         if (number != null) badge to number
         else if (alwaysShowDouban && badge == RatingBadge.Douban) badge to unavailable
         else null
@@ -105,4 +106,10 @@ internal fun RatingSymbol(source: String, compact: Boolean = false) {
         letterSpacing = 0.sp,
         modifier = if (sourceName == null) labelModifier else labelModifier.semantics { contentDescription = sourceName },
     )
+}
+
+internal fun tmdbDisplayScore(raw: Double?): Double? = when {
+    raw == null || !raw.isFinite() || raw <= 0 || raw > 100 -> null
+    raw > 10 -> raw / 10.0
+    else -> raw
 }

@@ -70,7 +70,7 @@ internal fun HomeHeroBackdrop(
                 VodPoster(
                     name = null,
                     pic = target,
-                    size = PosterSize.LARGE,
+                    size = PosterSize.THUMB,
                     resolveTmdb = false,
             fadeImage = false,
                     modifier = Modifier

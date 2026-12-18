@@ -5,6 +5,16 @@ import androidx.media3.common.Format
 
 internal fun mediaBadgeFormatTokens(video: Format?, audio: Format?): String {
     val tags = mutableListOf<String>()
+    if (video != null) {
+        val quality = com.github.avbox.osc.player.state.VideoSizeGate.qualityTag(video.width, video.height)
+        when (quality) {
+            "8K" -> tags.add("8K")
+            "2160P", "4K" -> tags.add("4K")
+            "1440P", "1080P", "720P", "480P" -> tags.add(quality.lowercase())
+        }
+        video.colorInfo?.lumaBitdepth?.takeIf { it in 8..16 }?.let { tags.add("$it-bit") }
+        if (video.frameRate > 0f) tags.add("${Math.round(video.frameRate)}fps")
+    }
     when (video?.sampleMimeType) {
         "video/hevc" -> tags.add("HEVC H.265")
         "video/avc" -> tags.add("AVC H.264")
@@ -12,8 +22,8 @@ internal fun mediaBadgeFormatTokens(video: Format?, audio: Format?): String {
         "video/x-vnd.on2.vp9" -> tags.add("VP9")
         "video/dolby-vision" -> tags.add("Dolby Vision")
     }
-    when (video?.colorInfo?.colorTransfer) {
-        C.COLOR_TRANSFER_ST2084 -> tags.add("HDR10")
+    if (video?.sampleMimeType != "video/dolby-vision") when (video?.colorInfo?.colorTransfer) {
+        C.COLOR_TRANSFER_ST2084 -> tags.add("HDR")
         C.COLOR_TRANSFER_HLG -> tags.add("HLG")
         C.COLOR_TRANSFER_SDR -> tags.add("SDR")
     }

@@ -58,6 +58,7 @@ class SimpleSubtitleView : TextView,
     SubtitleEngine, SubtitleEngine.OnSubtitleChangeListener,
     SubtitleEngine.OnSubtitlePreparedListener {
 
+    var assLayer: tv.home.AssLayer? = null
     private lateinit var subtitleEngine: SubtitleEngine
 
     @JvmField
@@ -132,6 +133,14 @@ class SimpleSubtitleView : TextView,
 
     override fun setSubtitlePath(path: String?) {
         isInternal = false
+        assLayer?.clear()
+        val engine = subtitleEngine as? DefaultSubtitleEngine
+        if (engine != null) engine.onAss = { raw, player ->
+            assLayer?.setCompatibility(com.github.avbox.osc.player.state.PlaybackSettingsState.config.assCompat)
+            assLayer?.show(this, { player.currentPosition - engine.assDelayMs }, raw.toByteArray(),
+                null, null, null, (textSize / resources.displayMetrics.scaledDensity / 24f).coerceIn(0.5f, 2f),
+                0f, currentTextColor != Color.WHITE, tv.home.Fonts.get())
+        }
         subtitleEngine.setSubtitlePath(path)
     }
 
@@ -164,6 +173,7 @@ class SimpleSubtitleView : TextView,
     }
 
     override fun reset() {
+        assLayer?.clear()
         subtitleEngine.reset()
     }
 
@@ -180,10 +190,12 @@ class SimpleSubtitleView : TextView,
     }
 
     override fun stop() {
+        assLayer?.clear()
         subtitleEngine.stop()
     }
 
     override fun destroy() {
+        assLayer?.clear()
         subtitleEngine.destroy()
     }
 

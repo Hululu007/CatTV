@@ -26,7 +26,11 @@ class HomeCardSettingsTest {
     }
 
     @Test fun onlyReferenceChoicesAreExposedAndOldExtraLayoutsFallBack() {
-        assertEquals(listOf(1, 0, 5, 6, 2, 8, 14), referenceHomeCardLayouts)
+        assertEquals(listOf(1, 0, 5, 6, 2, 8, 14, 7, 10, 11, 12, 20, 21, 22, 23, 24, 25, 26, 27), referenceHomeCardLayouts)
+        for (layout in referenceHomeCardLayouts) {
+            val saved = updateHomeCardLayout("{}", "source", "movies", layout)
+            assertEquals(layout, homeCardLayout(saved, "source", "movies"))
+        }
         assertEquals(-1, homeCardLayout("{\"source\":{\"movies\":3}}", "source", "movies"))
         assertEquals(-1, homeCardLayout("{\"source\":{\"movies\":9}}", "source", "movies"))
     }

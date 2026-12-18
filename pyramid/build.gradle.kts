@@ -10,7 +10,7 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         ndk {
-            abiFilters += setOf("arm64-v8a")
+            abiFilters += setOf(providers.gradleProperty("CATTV_PLAY_ABI").orElse("arm64-v8a").get())
         }
     }
 

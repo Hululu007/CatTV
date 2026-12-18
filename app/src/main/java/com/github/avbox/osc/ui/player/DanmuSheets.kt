@@ -1,6 +1,7 @@
 package com.github.avbox.osc.ui.player
 
 import android.widget.Toast
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +97,17 @@ fun DanmuSettingSheet(sheet: DanmuSettingSheetState, onSubtitle: (() -> Unit)? =
                 }
             }
             if (!cinema || tab == 0) {
+            MediaRefSettings()
+            val logVar=com.github.avbox.osc.runtime.node.LogVar
+            val context=LocalContext.current
+            var localEnabled by remember { mutableStateOf(logVar.enabled(context)) }
+            val localStatus by logVar.status.collectAsState()
+            SheetLabelRow(if(localEnabled) "LogVar · $localStatus" else "LogVar 本地弹幕") {
+                androidx.compose.material3.Switch(checked=localEnabled,onCheckedChange={
+                    localEnabled=it
+                    logVar.setEnabled(context,it)
+                })
+            }
             SheetLabelRow(stringResource(R.string.danmu_online)) {
                 SheetButton(
                     text = stringResource(R.string.common_search),
@@ -314,4 +326,47 @@ fun DanmuSearchSheet(sheet: DanmuSearchSheetState, onDismiss: () -> Unit) {
             }
     }
     }
+}
+
+@Composable
+private fun MediaRefSettings() {
+    val scope=rememberCoroutineScope()
+    var configured by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var key by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    val store=com.github.avbox.osc.util.MediaRefKey
+    LaunchedEffect(Unit) {
+        configured=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){store.read().isNotEmpty()}
+    }
+    SheetLabelRow(if(configured) "MediaRef · 已配置" else "MediaRef 综艺弹幕") {
+        androidx.compose.material3.TextButton(onClick={open=true}) { androidx.compose.material3.Text("配置") }
+    }
+    fun save(value:String) {
+        saving=true
+        scope.launch {
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){store.save(value)}
+                key="";configured=value.isNotEmpty();open=false;error=false
+            } catch(e:kotlinx.coroutines.CancellationException){ throw e }
+            catch(_:Exception){error=true}
+            finally { saving=false }
+        }
+    }
+    if(open) androidx.compose.material3.AlertDialog(
+        onDismissRequest={if(!saving){open=false;key="";error=false}},
+        title={androidx.compose.material3.Text("MediaRef 综艺弹幕")},
+        text={
+            Column {
+                androidx.compose.material3.Text("配置后将综艺片名发送给 MediaRef 查找平台，按期数或日期核对单集。留空可继续使用原有弹幕。")
+                androidx.compose.material3.OutlinedTextField(value=key,onValueChange={key=it;error=false},
+                    singleLine=true,isError=error,visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    label={androidx.compose.material3.Text("MediaRef API Key")})
+                if(error) androidx.compose.material3.Text("密钥格式错误或无法保存")
+            }
+        },
+        confirmButton={androidx.compose.material3.TextButton(enabled=!saving && key.isNotBlank(),onClick={save(key.trim())}) { androidx.compose.material3.Text("保存") }},
+        dismissButton={if(configured) androidx.compose.material3.TextButton(enabled=!saving,onClick={save("")}) { androidx.compose.material3.Text("清除密钥") }}
+    )
 }

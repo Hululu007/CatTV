@@ -166,8 +166,40 @@ class DLNACastManager : DefaultRegistryListener(), ServiceConnection {
             postFail(callback, str(R.string.cast_device_offline))
             return
         }
-        AppLog.i("dlna-cast start device=" + device.name + ", id=" + device.id + ", url=" + video.url)
+        AppLog.i("dlna-cast start")
         control.execute(uriAction(control, service, video, callback))
+    }
+
+    fun command(device:CastDevice, op:String, value:Long=0, done:(String?)->Unit) {
+        fun finish(result:String?) { mainHandler.post { done(result) } }
+        val control = upnpService?.controlPoint ?: return finish(null)
+        val transport = findAVTransport(device) ?: return finish(null)
+        try {
+            val service = if(op=="SetVolume") transport.device.findService(UDAServiceType("RenderingControl",1)) else transport
+            val action = service?.getAction(op) ?: return finish(null)
+            val input = ActionInvocation(action)
+            input.setInput("InstanceID", "0")
+            when(op) {
+                "Play" -> input.setInput("Speed","1")
+                "Seek" -> {
+                    input.setInput("Unit","REL_TIME")
+                    input.setInput("Target",formatMs(value.coerceAtLeast(0L)))
+                }
+                "SetVolume" -> {
+                    input.setInput("Channel","Master")
+                    input.setInput("DesiredVolume",value.coerceIn(0,100).toString())
+                }
+                "GetPositionInfo","Pause","Stop" -> Unit
+                else -> return finish(null)
+            }
+            control.execute(object:org.fourthline.cling.controlpoint.ActionCallback(input) {
+                override fun success(invocation:ActionInvocation<*>?) {
+                    if(op=="GetPositionInfo") finish(input.getOutput("RelTime")?.value?.toString())
+                    else finish("ok")
+                }
+                override fun failure(invocation:ActionInvocation<*>?, operation:UpnpResponse?, defaultMsg:String?) = finish(null)
+            })
+        } catch (_:Exception) { finish(null) }
     }
 
     private fun findAVTransport(device: CastDevice?): RemoteService? {

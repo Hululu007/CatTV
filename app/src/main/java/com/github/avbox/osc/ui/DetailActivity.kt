@@ -47,6 +47,8 @@ private const val SYSBAR_APPEARANCE_REASSERT_DELAY_MS = 400L
 
 class DetailActivity : BaseActivity(), PageHost {
 
+    internal val playbackMetadata get() = vm.tmdbDetail
+
     private val vm: DetailViewModel by lazy {
         ViewModelProvider(this)[DetailViewModel::class.java]
     }

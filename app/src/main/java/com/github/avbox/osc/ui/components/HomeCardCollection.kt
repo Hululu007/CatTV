@@ -3,8 +3,6 @@ package com.github.avbox.osc.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,7 +18,7 @@ internal val CardPresentation.scale: Float get() = when(size) { 0 -> .8f; 2 -> 1
 
 @Composable
 internal fun HomeCardCollection(layout: Int, videos: List<Movie.Video>, progress: (Movie.Video) -> Int?, onClick: (Movie.Video) -> Unit, onLongClick: (Movie.Video) -> Unit = {}, onActiveVideo: (Movie.Video) -> Unit = {}, edgePadding: androidx.compose.ui.unit.Dp = 16.dp, presentation: CardPresentation = CardPresentation(), collections: List<CardCollectionEntry> = emptyList(), onCollectionClick: (CardCollectionEntry) -> Unit = {}) {
-    if (layout >= 15) {
+    if (layout in com.github.avbox.osc.util.navigationCardLayouts) {
         val previewEntries = if (LocalCardPreviewMode.current) videos.chunked(3).mapIndexed { index, list -> CardCollectionEntry(index.toString(), listOf("Netflix", "Apple TV+", "HBO Max")[index % 3], list.map { it.name.orEmpty() }, list.size) } else collections
         CompositionLocalProvider(LocalCardPresentation provides presentation) { CollectionCards(layout, previewEntries, onCollectionClick) }
         return
@@ -38,25 +36,37 @@ internal fun HomeCardCollection(layout: Int, videos: List<Movie.Video>, progress
     LaunchedEffect(layout, videos) { onActiveVideo(videos.first()) }
     CompositionLocalProvider(LocalCardPresentation provides presentation) {
     when (layout) {
-        0, 1 -> LazyRow(contentPadding = PaddingValues(horizontal = edgePadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(videos, key = { index, _ -> itemKeys[index] }, contentType = { _, _ -> layout }) { _, video ->
-                VodCard(video, { onClick(video) }, { onLongClick(video) }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)).width(if (layout == 0 && com.github.avbox.osc.ui.HomePosterPreference.count > 0)
-                    com.github.avbox.osc.ui.homePosterWidth(com.github.avbox.osc.ui.adaptive().width.toFloat(),
-                        edgePadding.value, 14f, com.github.avbox.osc.ui.HomePosterPreference.count).dp
-                    else (if (com.github.avbox.osc.ui.adaptive().tablet) com.github.avbox.osc.ui.adaptive().card(layout != 0).dp else if (layout == 0) 128.dp else 256.dp) * presentation.scale), if (layout == 0) VodCardStyle.Portrait else VodCardStyle.Landscape)
+        20, 21, 22, 23, 24, 25, 26, 27 -> ShowcaseCards(layout, videos, edgePadding, onClick, onLongClick, onActiveVideo)
+        0, 1, 6, 7, 10, 11, 12 -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = (maxWidth - edgePadding * 2).coerceAtLeast(1.dp)
+            val count = com.github.avbox.osc.ui.HomePosterPreference.count
+            val preferred = when (layout) {
+                0 -> if (count > 0) com.github.avbox.osc.ui.homePosterWidth(maxWidth.value,
+                    edgePadding.value, 12f, count).dp else 118.dp
+                7 -> 126.dp
+                10 -> 320.dp
+                11 -> 304.dp
+                6 -> 230.dp
+                else -> 248.dp
             }
-        }
-        6 -> LazyRow(contentPadding = PaddingValues(horizontal = edgePadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            itemsIndexed(videos, key = { index, _ -> itemKeys[index] }, contentType = { _, _ -> layout }) { _, video ->
-                Column(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)).width(240.dp * presentation.scale)) {
-                    VodCard(video, { onClick(video) }, { onLongClick(video) }, Modifier.fillMaxWidth(), VodCardStyle.Landscape)
-                    video.des?.takeIf { it.isNotBlank() }?.let {
-                        androidx.compose.material3.Text(it.replace(Regex("<[^>]*>"), ""),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp))
+            val width = (preferred * presentation.scale).coerceAtMost(available)
+            val groups = remember(videos, layout) { videos.chunked(if (layout == 10) 3 else 1) }
+            LazyRow(state = rememberPosterRowState(), contentPadding = PaddingValues(horizontal = edgePadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(groups, key = { i, _ -> "$layout:" + itemKeys[if (layout == 10) i*3 else i] }) { i, group ->
+                    @Composable
+                    fun tile(video: Movie.Video, modifier: Modifier) {
+                        LibraryCard(video, layout, modifier, { onClick(video) }, { onLongClick(video) },
+                            rank = i+1, percent = if (layout == 12) progress(video) else null)
                     }
+                    if (layout == 10) {
+                        Row(Modifier.width(width).height(width*.72f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            tile(group.first(), Modifier.weight(1f).fillMaxHeight())
+                            if (group.size > 1) Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                group.drop(1).forEach { tile(it, Modifier.weight(1f).fillMaxWidth()) }
+                            }
+                        }
+                    } else tile(group.first(), Modifier.width(width))
                 }
             }
         }
@@ -66,3 +76,11 @@ internal fun HomeCardCollection(layout: Int, videos: List<Movie.Video>, progress
     }
     }
 }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun rememberPosterRowState() = androidx.compose.foundation.lazy.rememberLazyListState(
+    cacheWindow = androidx.compose.runtime.remember {
+        androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(ahead = 160.dp, behind = 80.dp)
+    }
+)

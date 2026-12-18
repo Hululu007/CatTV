@@ -15,7 +15,7 @@ internal object NodeNativeBridge {
         } else {
             val lock = NodePackage.lock(context)
             usage = lock
-            lease = lock.channel.lock()
+            lease = lock.channel.lock(0L,Long.MAX_VALUE,true)
             System.loadLibrary("c++_shared")
             System.load(NodePackage.checked(context).absolutePath)
         }

@@ -19,12 +19,18 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         // Release workflow can override the packaged version.
-        versionCode = (project.findProperty("CATTV_VERSION_CODE") as String?)?.toIntOrNull() ?: 122
-        versionName = (project.findProperty("CATTV_VERSION_NAME") as String?) ?: "1.4.0"
+        versionCode = (project.findProperty("CATTV_VERSION_CODE") as String?)?.toIntOrNull() ?: 171
+        versionName = (project.findProperty("CATTV_VERSION_NAME") as String?) ?: "1.4.1"
         multiDexEnabled = true
+        val defaultTmdbKey = providers.gradleProperty("CATTV_TMDB_DEFAULT_KEY")
+            .orElse(providers.environmentVariable("CATTV_TMDB_DEFAULT_KEY")).orNull.orEmpty().trim()
+        require(defaultTmdbKey.isEmpty() || defaultTmdbKey.matches(Regex("[0-9a-fA-F]{32}"))) {
+            "CATTV_TMDB_DEFAULT_KEY must be a TMDB v3 API key"
+        }
+        buildConfigField("String", "TMDB_DEFAULT_KEY", "\"" + defaultTmdbKey + "\"")
         buildConfigField("boolean", "BUNDLED_NODE", bundledNode.toString())
         ndk {
-            abiFilters += setOf("arm64-v8a")
+            abiFilters += setOf(providers.gradleProperty("CATTV_PLAY_ABI").orElse("arm64-v8a").get())
         }
     }
 
@@ -158,7 +164,9 @@ dependencies {
         exclude(group = "xmlpull", module = "xmlpull")
         exclude(group = "xpp3", module = "xpp3_min")
     }
-    implementation(libs.mmkv)
+    if (providers.gradleProperty("CATTV_PLAY_ABI").orNull == "armeabi-v7a") {
+        implementation("com.tencent:mmkv:1.3.14")
+    } else implementation(libs.mmkv)
     implementation(libs.danmaku.flame.master)
 
     implementation(libs.mpv)

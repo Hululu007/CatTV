@@ -5,7 +5,12 @@ import java.io.ByteArrayOutputStream
 internal object DolbyVisionAccessUnit {
     private const val MAX_SAMPLE_BYTES = 32 * 1024 * 1024
 
-    fun convertProfile7(sample: ByteArray, convertRpu: (ByteArray) -> ByteArray?): ByteArray? {
+    fun convertProfile7(sample: ByteArray, convertRpu: (ByteArray) -> ByteArray?): ByteArray? =
+        filterLayers(sample,convertRpu)
+
+    fun hdr10Base(sample: ByteArray): ByteArray? = filterLayers(sample,null)
+
+    private fun filterLayers(sample: ByteArray, convertRpu: ((ByteArray) -> ByteArray?)?): ByteArray? {
         if (sample.size < 6 || sample.size > MAX_SAMPLE_BYTES) return null
         val first = startCodeLength(sample, 0)
         if (first == 0) return null
@@ -19,7 +24,7 @@ internal object DolbyVisionAccessUnit {
             while (end < sample.size && startCodeLength(sample, end) == 0) end++
             val type = (sample[payload].toInt() and 0x7e) shr 1
             when (type) {
-                62 -> {
+                62 -> if (convertRpu != null) {
                     val converted = convertRpu(sample.copyOfRange(payload, end)) ?: return null
                     if (converted.size < 2 || converted.size > 1024 * 1024 ||
                         (converted[0].toInt() and 0x7e) shr 1 != 62) return null

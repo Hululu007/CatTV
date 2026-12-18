@@ -68,6 +68,13 @@ object VodImages {
 
     private fun retryPoster(chain: Interceptor.Chain): okhttp3.Response {
         val request = chain.request()
+        if(request.method=="GET" && request.url.host.endsWith(".doubanio.com")){
+            val response=chain.proceed(request)
+            if(response.networkResponse!=null || response.cacheResponse==null ||
+                (response.isSuccessful && !response.header("Content-Type").orEmpty().startsWith("text/html",true))) return response
+            response.close()
+            return chain.proceed(request.newBuilder().cacheControl(okhttp3.CacheControl.FORCE_NETWORK).build())
+        }
         val host = alternateImageHost(request.url)
         if (host == null || request.method != "GET" || request.header("Authorization") != null ||
             request.header("Cookie") != null) return chain.proceed(request)
@@ -87,7 +94,7 @@ object VodImages {
     private val picForceCacheInterceptor = Interceptor { chain ->
         val response = chain.proceed(chain.request())
         val cc = response.header("Cache-Control")
-        if (cc != null && (cc.contains("no-store") || cc.contains("no-cache") || cc.contains("max-age=0"))) {
+        if (response.isSuccessful && response.header("Content-Type").orEmpty().startsWith("image/",true) && cc != null && (cc.contains("no-store") || cc.contains("no-cache") || cc.contains("max-age=0"))) {
             response.newBuilder()
                 .removeHeader("Cache-Control")
                 .removeHeader("Pragma")
@@ -99,17 +106,20 @@ object VodImages {
     }
 
     private val picHeaderInterceptor = Interceptor { chain ->
-        val request = chain.request()
-        val parsed = parseVodPicUrl(request.url.toString())
-        if (parsed == null) {
-            chain.proceed(request)
-        } else {
-            val (url, headers) = parsed
-            val newRequest = request.newBuilder().url(url).apply {
-                headers.forEach { (k, v) -> header(k, v) }
-            }.build()
-            chain.proceed(newRequest)
+        chain.proceed(posterRequest(chain.request()))
+    }
+
+    internal fun posterRequest(request:okhttp3.Request):okhttp3.Request {
+        val parsed=parseVodPicUrl(request.url.toString())
+        val builder=request.newBuilder()
+        if(parsed!=null){
+            builder.url(parsed.first)
+            parsed.second.forEach { (key,value) -> builder.header(key,value) }
         }
+        val clean=builder.build()
+        return if(clean.url.host.endsWith(".doubanio.com") && clean.header("Referer")==null)
+            clean.newBuilder().header("Referer","https://movie.douban.com/").build()
+        else clean
     }
 
     private val HeaderMarker = Regex("@(?:Headers|Cookie|User-Agent|Referer)=")
@@ -143,10 +153,40 @@ object VodImages {
         return url to headers
     }
 
+    // Only resize unsigned public Douban posters. Keep TVBox header suffixes intact.
+    private val publicLargePoster = Regex(
+        """^(https://img\d*\.doubanio\.com/view/photo/)l_ratio_poster(/public/p\d+\.(?:jpg|jpeg|webp|png))$"""
+    )
+
+    fun thumbnailUrl(raw: String?): String? {
+        if (raw == null || !raw.startsWith("https://img")) return raw
+        val url = raw.substringBefore('@')
+        if (!publicLargePoster.matches(url)) return raw
+        return url.replace(DOUBAN_LARGE_POSTER, "/m_ratio_poster/") + raw.substring(url.length)
+    }
+
+    private val smallDouban = Regex("""https://img\d*\.doubanio\.com/view/photo/[sm]_ratio_poster/public/p\d+\.(?:jpg|jpeg|webp|png)""")
+    private val smallTmdb = Regex("""https://images?\.tmdb\.org/t/p/w(?:92|154|185|342|500)/[\w-]+\.(?:jpg|png|webp)""")
+
+    private val sizedCardImage = Regex("""https://images?\.tmdb\.org/t/p/w(?:92|154|185|342|500|780)/[\w-]+\.(?:jpg|png|webp)""")
+
+    internal fun cardPosterUrl(raw: String?, width: Int): String? {
+        val url = raw?.substringBefore('@') ?: return null
+        if (width > 780 && sizedCardImage.matches(url)) {
+            return url.substringBefore("/t/p/") + "/t/p/original/" + url.substringAfterLast('/') + raw.substring(url.length)
+        }
+        return largePosterUrl(raw)
+    }
+
     fun largePosterUrl(raw: String?): String? {
-        if (raw.isNullOrEmpty() || raw.startsWith("data:")) return raw
-        val url = raw.split("@")[0]
-        if (!url.contains(DOUBAN_SMALL_POSTER)) return raw
-        return url.replace(DOUBAN_SMALL_POSTER, DOUBAN_LARGE_POSTER) + raw.substring(url.length)
+        if (raw.isNullOrEmpty() || !raw.startsWith("https://")) return raw
+        val url = raw.substringBefore('@')
+        val upgraded = when {
+            smallDouban.matches(url) -> url.replace(DOUBAN_SMALL_POSTER, DOUBAN_LARGE_POSTER)
+                .replace("/m_ratio_poster/", DOUBAN_LARGE_POSTER)
+            smallTmdb.matches(url) -> url.substringBefore("/t/p/") + "/t/p/w780/" + url.substringAfterLast('/')
+            else -> return raw
+        }
+        return upgraded + raw.substring(url.length)
     }
 }

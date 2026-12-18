@@ -29,16 +29,16 @@ internal fun CardDeck(videos: List<Movie.Video>, portrait: Boolean, onClick: (Mo
         val horizontalInset = (maxWidth - width) / 2
         val imageHeight = if (portrait) width * 1.5f else width * 9f / 16f
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            HorizontalPager(pager, pageSize = PageSize.Fixed(width), contentPadding = PaddingValues(horizontal = horizontalInset), flingBehavior = PagerDefaults.flingBehavior(pager, pagerSnapDistance = PagerSnapDistance.atMost(1)), modifier = Modifier.fillMaxWidth(), pageSpacing = if (portrait) 14.dp else 20.dp) { page ->
+            HorizontalPager(pager, pageSize = PageSize.Fixed(width), contentPadding = PaddingValues(horizontal = horizontalInset), flingBehavior = PagerDefaults.flingBehavior(pager, pagerSnapDistance = PagerSnapDistance.atMost(1)), modifier = Modifier.fillMaxWidth(), pageSpacing = if (portrait) 4.dp else 8.dp) { page ->
                 val video = videos.getOrNull(page % videos.size) ?: return@HorizontalPager
                 Box(Modifier.fillMaxWidth().graphicsLayer {
                     val distance = kotlin.math.abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                     scaleX = 1f - distance * .10f
                     scaleY = 1f - distance * .10f
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
                     alpha = 1f - distance * .18f
                 }, contentAlignment = Alignment.TopCenter) {
-                    VodCard(video, { onClick(video) }, { onLongClick(video) }, Modifier.width(width), if (portrait) VodCardStyle.Portrait else VodCardStyle.Landscape)
+                    LibraryCard(video, if (portrait) 14 else 8, Modifier.width(width), { onClick(video) }, { onLongClick(video) })
                 }
             }
         }

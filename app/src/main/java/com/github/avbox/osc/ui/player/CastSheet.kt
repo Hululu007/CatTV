@@ -110,6 +110,7 @@ private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
         searchFinished = true
     }
 
+    var active by remember(sheet) { mutableStateOf<CastDevice?>(null) }
     val castToDevice: (CastDevice, () -> Unit) -> Unit = { device, dismiss ->
         if (device.type == CastDevice.TYPE_TVBOX) {
             try {
@@ -156,7 +157,7 @@ private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
                         if (success) {
                             Toast.makeText(context, context.getString(R.string.toast_cast_success), Toast.LENGTH_SHORT).show()
                             sheet.onCastSuccess()
-                            dismiss()
+                            active = device
                         } else {
                             Toast.makeText(context, if (msg.isNullOrEmpty()) context.getString(R.string.toast_cast_failed) else msg, Toast.LENGTH_SHORT).show()
                         }
@@ -170,6 +171,11 @@ private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
         val dismiss = LocalPlayerSheetDismiss.current
         SheetPanel(width = playerDim(R.dimen.vs_520)) {
                 Spacer(Modifier.height(playerDim(R.dimen.vs_24)))
+                val target = active
+                if(target != null) {
+                    CastRemote(target,sheet) { active=null; dismiss() }
+                    return@SheetPanel
+                }
                 SheetTitle(stringResource(R.string.cast_title))
                 Spacer(Modifier.height(playerDim(R.dimen.vs_15)))
                 Text(
@@ -257,4 +263,53 @@ private fun CastSheetContent(sheet: CastSheetState, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(playerDim(R.dimen.vs_24)))
             }
     }
+}
+
+internal fun remotePosition(time:String?):Long? {
+    val fields=time?.substringBefore('.')?.split(':') ?: return null
+    if(fields.size != 3) return null
+    val (h,m,s) = fields.map { it.toIntOrNull() ?: return null }
+    if(h !in 0..999 || m !in 0..59 || s !in 0..59) return null
+    return (h*3600L+m*60+s)*1000
+}
+
+@Composable
+private fun CastRemote(device:CastDevice,sheet:CastSheetState,close:()->Unit) {
+    val cast=DLNACastManager.get()
+    var clock by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf("") }
+    var volume by remember { mutableStateOf(0f) }
+    LaunchedEffect(device) {
+        while(true) {
+            cast.command(device,"GetPositionInfo") { clock=it }
+            delay(3000)
+        }
+    }
+    fun send(op:String,value:Long=0) {
+        cast.command(device,op,value) { result ->
+            status=if(result==null) "电视未响应或不支持此操作" else ""
+            if(result!=null && op=="Stop") {
+                remotePosition(clock)?.takeIf { it>0 }?.let(sheet.onReturnPosition)
+                close()
+            }
+        }
+    }
+    SheetTitle(device.name.orEmpty())
+    Text(clock ?: "正在读取电视进度")
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+        androidx.compose.material3.TextButton(onClick={send("Pause")}) { Text("暂停") }
+        androidx.compose.material3.TextButton(onClick={send("Play")}) { Text("继续") }
+        androidx.compose.material3.TextButton(onClick={send("Stop")}) { Text("停止投屏") }
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+        for(delta in listOf(-30,30)) {
+            androidx.compose.material3.TextButton(enabled=remotePosition(clock)!=null,onClick={
+                remotePosition(clock)?.let { send("Seek",it+delta*1000L) }
+            }) { Text(if(delta<0) "后退 30 秒" else "前进 30 秒") }
+        }
+    }
+    Text("设置电视音量  ${volume.toInt()}%")
+    androidx.compose.material3.Slider(value=volume,onValueChange={volume=it},valueRange=0f..100f,
+        onValueChangeFinished={send("SetVolume",volume.toLong())},modifier=Modifier.padding(horizontal=20.dp))
+    if(status.isNotEmpty()) Text(status)
 }

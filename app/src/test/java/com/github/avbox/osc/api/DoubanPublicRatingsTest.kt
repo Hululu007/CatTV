@@ -6,6 +6,26 @@ import org.junit.Test
 
 class DoubanPublicRatingsTest {
     private val query = DoubanRatingQuery("测试电影", 2020, "any-site", "opaque", null, null, null, false)
+    @Test fun mobileTvMatchSharesScoreAndSubject() = runBlocking {
+        var requests = 0
+        val api = DoubanPublicRatings { _, _ ->
+            requests++
+            """{"subjects":{"items":[{"target":{"id":"12345","uri":"douban://douban.com/tv/12345","title":"测试电影","year":"2020","rating":{"value":7.6}}}]}}"""
+        }
+        assertEquals(7.6, api.lookup(query))
+        assertEquals("12345", api.subjectId(query))
+        assertEquals(1, requests)
+        assertNull(api.lookup(query.copy(year = 2021)))
+    }
+
+    @Test fun directIdSupportsTvAndRejectsMismatchedIds() = runBlocking {
+        val api = DoubanPublicRatings { url, _ ->
+            if ("/movie/" in url) "unavailable" else """{"id":"12345","rating":{"value":8.1}}"""
+        }
+        assertEquals(8.1, api.score("12345"))
+        assertNull(api.score("12346"))
+    }
+
     private fun provider(year: Int = 2020, rating: String = "8.2", detailTitle: String = "测试电影") = DoubanPublicRatings { url, _ ->
         if (url.contains("subject_suggest")) """[{"id":"12345","type":"movie","title":"测试电影","year":"$year"}]"""
         else """{"id":"12345","title":"$detailTitle","year":"$year","rating":{"value":$rating}}"""

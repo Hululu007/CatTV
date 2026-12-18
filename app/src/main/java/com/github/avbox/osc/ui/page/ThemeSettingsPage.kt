@@ -729,18 +729,29 @@ internal fun HomeStyleControls() {
                         onClick = { cardPreviewOpen = true },
                     )
                 }
-                SettingsCard(SettingsCardPosition.MIDDLE) {
-                    com.github.avbox.osc.ui.components.SettingsRow(
-                        title = stringResource(R.string.card_navigation_title),
-                        leadingIconRes = R.drawable.ic_pref_nav_animation,
-                        onClick = { navigationPreviewOpen = true },
-                    )
-                }
                 SettingsCard(SettingsCardPosition.LAST) {
                     com.github.avbox.osc.ui.components.SettingsRow(
                         title = stringResource(R.string.card_restore_default),
                         leadingIconRes = R.drawable.ic_player_rotate,
                         onClick = { com.github.avbox.osc.util.HomeCardSettings.reset() },
+                    )
+                }
+            }
+
+            var categoryPicker by remember { mutableStateOf(false) }
+            if (categoryPicker) CategoryStylePicker { categoryPicker = false }
+            SettingsGroup(title = stringResource(R.string.card_navigation_title)) {
+                SettingsCard(SettingsCardPosition.FIRST) {
+                    com.github.avbox.osc.ui.components.SettingsRow(
+                        title = stringResource(R.string.home_all_categories),
+                        valueText = androidx.compose.ui.res.stringArrayResource(R.array.category_styles)[com.github.avbox.osc.util.CategoryPreferences.style.ordinal],
+                        onClick = { categoryPicker = true },
+                    )
+                }
+                SettingsCard(SettingsCardPosition.LAST) {
+                    com.github.avbox.osc.ui.components.SettingsRow(
+                        title = stringResource(R.string.navigation_cards),
+                        onClick = { navigationPreviewOpen = true },
                     )
                 }
             }

@@ -83,6 +83,35 @@ class DanmakuApi {
                 val endpoints = listOf(apiUrl, BUILTIN_API).distinctBy { normalizeBaseUrl(it) }
                 for (endpoint in endpoints) {
                     ensureCurrent(seq)
+                    if (normalizeBaseUrl(endpoint)==normalizeBaseUrl(BUILTIN_API)) {
+                        if(page==null) try {
+                            val found=kotlinx.coroutines.withTimeoutOrNull(5500L) {
+                                VarietyDanmu.lookup(name.orEmpty(),episode.orEmpty()) { request ->
+                                    awaitResponse(refClient.newCall(request),seq).use { response ->
+                                        if(!response.isSuccessful) throw IOException("MediaRef HTTP ${response.code}")
+                                        val bytes=response.peekBody(2097153L).bytes()
+                                        require(bytes.size<=2097152)
+                                        bytes.decodeToString()
+                                    }
+                                }
+                            }
+                            if(found!=null) platformComments(found,apiUrl,seq)?.let { return@withContext it }
+                        } catch(e:CancellationException) { throw e } catch(_:Exception) { ensureCurrent(seq) }
+                        val local=com.github.avbox.osc.runtime.node.LogVar.endpoint()
+                        if(local!=null) {
+                            val xml=try {
+                                kotlinx.coroutines.withTimeoutOrNull(14000L) {
+                                    val file=android.net.Uri.parse(pageUrl.orEmpty()).lastPathSegment.orEmpty()
+                                    val match=try {
+                                        kotlinx.coroutines.withTimeoutOrNull(5000L){ matchFile(local,file,name.orEmpty(),episode.orEmpty(),seq) }
+                                    } catch(e:CancellationException){ throw e } catch(_:Exception){ null }
+                                    match ?: searchBuiltin(local,name,episode,seq)
+                                }
+                            } catch(e:CancellationException){ throw e } catch(_:Exception){ null }
+                            if(!xml.isNullOrBlank()) return@withContext xml
+                            ensureCurrent(seq)
+                        }
+                    }
                     val result = try {
                         if (!hasPlaceholder(endpoint) && !isDanmakuSearchApi(endpoint)) {
                             searchBuiltin(endpoint, name, episode, seq)
@@ -93,6 +122,26 @@ class DanmakuApi {
                 }
                 null
             }
+        }
+
+        private val refClient by lazy { okhttp3.OkHttpClient.Builder().followRedirects(false)
+            .callTimeout(5,java.util.concurrent.TimeUnit.SECONDS).build() }
+
+        private suspend fun matchFile(base:String,file:String,name:String,episode:String,seq:Int):String? {
+            val title=name.trim()
+            if(title.length<2 || !file.startsWith(title,true) || file.length>200 ||
+                !Regex("""[\p{L}\p{N} ._()【】·-]+\.(mkv|mp4|avi|mov)""",RegexOption.IGNORE_CASE).matches(file)) return null
+            val body=requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT),
+                "$base/api/v2/match?fileName="+encode(file),TAG),seq,true)
+            val json=JSONObject(body)
+            if(!json.optBoolean("isMatched")) return null
+            val row=json.optJSONArray("matches")?.optJSONObject(0) ?: return null
+            if(!row.optString("animeTitle").substringBefore("(").substringBefore("【").trim().equals(title,true)) return null
+            val id=row.optString("episodeId")
+            val label=row.optString("episodeTitle")
+            val number=extractNumber(episode)
+            if(!id.matches(Regex("[0-9]+")) || !com.github.avbox.osc.bean.DanmuEpisodeNumber.acceptsFile(title,file,episode,row.optString("animeTitle"),label)) return null
+            return loadBuiltinComment(base,title,episode,EpisodeMatch(id,label,number),seq)
         }
 
         private suspend fun platformComments(page: PlatformPage, endpoint: String, seq: Int): String? {
@@ -131,6 +180,16 @@ class DanmakuApi {
                 }
                 val apiUrl = if (builtin) BUILTIN_API else getApiUrl()
                 if (TextUtils.isEmpty(apiUrl)) throw DanmakuException(str(R.string.danmu_search_api_empty))
+                if(normalizeBaseUrl(apiUrl)==normalizeBaseUrl(BUILTIN_API)){
+                    val local=com.github.avbox.osc.runtime.node.LogVar.endpoint()
+                    if(local!=null){
+                        val hits=try {
+                            kotlinx.coroutines.withTimeoutOrNull(10000L){ searchBuiltinList(local,name,seq) }
+                        } catch(e:CancellationException){ throw e } catch(_:Exception){ null }
+                        if(!hits.isNullOrEmpty()) return@withContext hits.onEach { it.localQuery=name.orEmpty() }
+                        ensureCurrent(seq)
+                    }
+                }
                 try {
                     if (!hasPlaceholder(apiUrl) && !isDanmakuSearchApi(apiUrl)) {
                         searchBuiltinList(apiUrl, name, seq)
@@ -157,7 +216,14 @@ class DanmakuApi {
             }
             return withContext(Dispatchers.IO) {
                 val body = try {
-                    requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), result.url, TAG), seq, true)
+                    val target=result.localQuery?.let { query ->
+                        val base=com.github.avbox.osc.runtime.node.LogVar.endpoint()
+                            ?: throw DanmakuException("本地弹幕服务不可用，请重新搜索")
+                        if(result.url.startsWith("$base/")) result.url
+                        else searchBuiltinList(base,query,seq).singleOrNull { it.name==result.name }?.url
+                            ?: throw DanmakuException("弹幕结果已过期，请重新搜索")
+                    } ?: result.url
+                    requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), target, TAG), seq, true)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (th: Throwable) {
@@ -220,13 +286,13 @@ class DanmakuApi {
             val body = try {
                 builtinSearchText(searchUrl, seq)
             } catch (e: IOException) {
-                AppLog.e("echo-danmaku builtin search error: " + e.message)
+                AppLog.e("echo-danmaku builtin search error: " + e.javaClass.simpleName)
                 return searchBuiltinAnime(baseUrl, simpleName, simpleEpisode, seq)
             }
             val episodeMatch = try {
                 findEpisodeFromSearchEpisodes(body, simpleEpisode)
             } catch (th: Throwable) {
-                AppLog.e("echo-danmaku builtin episode parse error: " + th.message)
+                AppLog.e("echo-danmaku builtin episode parse error: " + th.javaClass.simpleName)
                 val nextMode = nextEpisodeQueryMode(simpleEpisode, queryMode)
                 return if (nextMode >= 0) searchBuiltin(apiUrl, name, episode, seq, nextMode)
                 else searchBuiltinAnime(baseUrl, simpleName, simpleEpisode, seq)
@@ -252,7 +318,7 @@ class DanmakuApi {
                 } catch (e: IOException) {
                     ensureCurrent(seq)
                     if (attempt >= BUILTIN_MAX_RETRY) throw e
-                    AppLog.e("echo-danmaku builtin search error: " + e.message + ", retry later")
+                    AppLog.e("echo-danmaku builtin search error: " + e.javaClass.simpleName + ", retry later")
                     delay(1500L * (attempt + 1))
                     attempt += 1
                 }
@@ -261,17 +327,16 @@ class DanmakuApi {
 
         private suspend fun searchBuiltinAnime(baseUrl: String, name: String, episode: String, seq: Int): String? {
             val searchUrl = baseUrl + "/api/v2/search/anime?keyword=" + encode(name)
-            AppLog.i("echo-danmaku builtin search anime: " + searchUrl)
             val body = try {
                 requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), searchUrl, TAG), seq)
             } catch (e: IOException) {
-                AppLog.e("echo-danmaku builtin anime error: " + e.message)
+                AppLog.e("echo-danmaku builtin anime error: " + e.javaClass.simpleName)
                 return null
             }
             val animeId = try {
                 findAnimeId(body)
             } catch (th: Throwable) {
-                AppLog.e("echo-danmaku builtin anime parse error: " + th.message)
+                AppLog.e("echo-danmaku builtin anime parse error: " + th.javaClass.simpleName)
                 return null
             }
             if (TextUtils.isEmpty(animeId)) return null
@@ -283,13 +348,13 @@ class DanmakuApi {
             val body = try {
                 requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), bangumiUrl, TAG), seq)
             } catch (e: IOException) {
-                AppLog.e("echo-danmaku builtin bangumi error: " + e.message)
+                AppLog.e("echo-danmaku builtin bangumi error: " + e.javaClass.simpleName)
                 return null
             }
             val episodeMatch = try {
                 findEpisode(body, episode)
             } catch (th: Throwable) {
-                AppLog.e("echo-danmaku builtin bangumi parse error: " + th.message)
+                AppLog.e("echo-danmaku builtin bangumi parse error: " + th.javaClass.simpleName)
                 return null
             }
             if (episodeMatch == null || TextUtils.isEmpty(episodeMatch.id)) return null
@@ -303,17 +368,16 @@ class DanmakuApi {
                     ", matched episode: " + safeLog(episodeMatch.title) +
                     ", matched number: " + episodeMatch.number +
                     ", episodeId: " + episodeMatch.id)
-            AppLog.i("echo-danmaku builtin comment: " + commentUrl)
             val body = try {
                 requestText(OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), commentUrl, TAG), seq)
             } catch (e: IOException) {
-                AppLog.e("echo-danmaku builtin comment error: " + e.message)
+                AppLog.e("echo-danmaku builtin comment error: " + e.javaClass.simpleName)
                 return null
             }
             val xml = try {
                 commentJsonToXml(body)
             } catch (th: Throwable) {
-                AppLog.e("echo-danmaku builtin comment parse error: " + th.message)
+                AppLog.e("echo-danmaku builtin comment parse error: " + th.javaClass.simpleName)
                 return null
             }
             return xml.ifEmpty { null }
@@ -469,13 +533,16 @@ class DanmakuApi {
                 val title = firstString(item, "episodeTitle", "title", "name")
                 val number = parseEpisodeNumber(firstString(item, "episodeNumber", "number", "sort"))
                 val match = EpisodeMatch(id, title, number)
+                val wantedSeason = com.github.avbox.osc.bean.DanmuEpisodeNumber.season(episode.orEmpty())
+                val foundSeason = com.github.avbox.osc.bean.DanmuEpisodeNumber.season(title.orEmpty())
+                if (wantedSeason != null && foundSeason != null && wantedSeason != foundSeason) continue
                 if (first == null) first = match
                 if (firstMandarin == null && isMandarinTitle(title)) firstMandarin = match
-                if (!episode.isNullOrEmpty() && !title.isNullOrEmpty() && title.contains(episode)) {
+                if (!episode.isNullOrEmpty() && !title.isNullOrEmpty() && (title == episode || (targetNumber <= 0 && title.contains(episode)))) {
                     return match
                 }
-                if (targetNumber > 0 && number == targetNumber) return match
-                if (targetNumber > 0 && extractNumber(title) == targetNumber) return match
+                val labelledNumber = extractNumber(title)
+                if (targetNumber > 0 && (if (labelledNumber > 0) labelledNumber else number) == targetNumber) return match
             }
             if (TextUtils.isEmpty(episode)) return first
             if (allowMovieFallback && episodeList.isMovie) return firstMandarin ?: first

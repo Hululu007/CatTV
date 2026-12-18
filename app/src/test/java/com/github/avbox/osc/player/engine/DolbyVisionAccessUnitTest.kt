@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DolbyVisionAccessUnitTest {
+    @org.junit.Test fun retainsBaseAndRemovesRpuAndEnhancement() {
+        val base=byteArrayOf(0,0,0,1,38,1,43)
+        val dual=base+byteArrayOf(0,0,1,124,1,6,0,0,1,126,1,5)
+        org.junit.Assert.assertArrayEquals(base,DolbyVisionAccessUnit.hdr10Base(dual))
+    }
+
     private fun nal(type: Int, payload: Int, prefix: Int = 4): ByteArray =
         (if (prefix == 4) byteArrayOf(0, 0, 0, 1) else byteArrayOf(0, 0, 1)) +
             byteArrayOf((type shl 1).toByte(), 1, payload.toByte())

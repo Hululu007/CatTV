@@ -53,6 +53,8 @@ internal class EngineTrackSelection(private val host: Host) {
 
     fun getSelectedVideoFormat(): Format? = selectedFormat(C.TRACK_TYPE_VIDEO)
 
+    fun getSelectedTextFormat(): Format? = selectedFormat(C.TRACK_TYPE_TEXT)
+
     fun getSelectedAudioFormat(): Format? = selectedFormat(C.TRACK_TYPE_AUDIO)
 
     private fun selectedFormat(trackType: Int): Format? {

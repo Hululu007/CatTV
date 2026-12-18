@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.avbox.osc.R
+import kotlinx.coroutines.flow.first
 import com.github.avbox.osc.api.ApiConfig
 import com.github.avbox.osc.event.UiChange
 import com.github.avbox.osc.event.UiEvents
@@ -138,6 +139,8 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     val tmdbDetail = _tmdbDetail.asStateFlow()
     private val _mdbListRatings = MutableStateFlow<Map<String, Double>>(emptyMap())
     val mdbListRatings = _mdbListRatings.asStateFlow()
+    private val publicDouban=com.github.avbox.osc.api.DoubanPublicRatings()
+    private val matchedSubjects = kotlinx.coroutines.flow.MutableStateFlow<Pair<com.github.avbox.osc.api.DoubanRatingQuery,String>?>(null)
     private val doubanLoader = com.github.avbox.osc.api.DoubanRatingLoader(viewModelScope) { query ->
         val resolver = com.github.avbox.osc.api.DoubanRatingResolver(
             metadataSources = {
@@ -149,7 +152,8 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             detail = sourceViewModel::lookupDetail,
             fetchScore = DoubanRatings::score,
             cachedScore = { DoubanRatings.rememberedScore(it.title, it.year) },
-            publicScore = com.github.avbox.osc.api.DoubanPublicRatings()::lookup,
+            matchedSubject = { id -> matchedSubjects.value = query to id },
+            publicScore = publicDouban::lookup,
         )
         resolver.resolve(query)?.also { DoubanRatings.rememberScore(query.title, query.year, it) }
     }
@@ -193,7 +197,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         return DoubanRatings.parseBinding(bound.orEmpty())
             ?: DoubanRatings.parseBinding(info.doubanId.orEmpty())
             ?: DoubanRatings.parseBinding(info.id.orEmpty()).takeIf { isDouban }
-            ?: com.github.avbox.osc.api.DoubanPublicRatings().subjectId(
+            ?: publicDouban.subjectId(
                 com.github.avbox.osc.api.DoubanRatingQuery(title, info.year, source, info.id,
                     info.doubanId, info.doubanScore, bound, isDouban, info.en))
     }
@@ -201,6 +205,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
     fun refreshDoubanRating() {
         val info = vodInfo
         if (info == null) {
+            loadSocial(null)
             doubanLoader.load(null)
             return
         }
@@ -211,7 +216,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
             binding = doubanBinding(source, info.id, info.name.orEmpty(), info.year),
             sourceIsDouban = com.github.avbox.osc.sourcedata.SourceHelper.isDoubanSource(ApiConfig.get().getSource(source)),
             altTitle = info.en,
-        ))
+        ).also { loadSocial(it) })
     }
 
     internal suspend fun resolveSkipSegments(durationMs: Long): List<com.github.avbox.osc.player.SkipSegment> {
@@ -225,31 +230,76 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         return com.github.avbox.osc.api.IntroDbApi.segments(detail.tmdbId, type, durationMs, season, number)
     }
 
-    private val _recommendations = MutableStateFlow<List<com.github.avbox.osc.bean.TmdbSearchHit>>(emptyList())
-    val recommendations = _recommendations.asStateFlow()
-    private var recommendationsJob: kotlinx.coroutines.Job? = null
-
-    private fun loadRecommendations(detail: TmdbDetail) {
-        recommendationsJob?.cancel()
-        _recommendations.value = emptyList()
-        val type = detail.mediaType ?: return
-        if (detail.tmdbId <= 0) return
-        recommendationsJob = viewModelScope.launch {
-            try {
-                val results = TmdbPoster.recommendations(type, detail.tmdbId)
-                _recommendations.value = results.filter { it.id != detail.tmdbId || it.mediaType != type }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                AppLog.e("Recommendations could not be loaded: " + error.javaClass.simpleName)
+    private val posterSlots = kotlinx.coroutines.sync.Semaphore(2)
+    private val sitePosters = android.util.LruCache<Pair<String, String>, String>(80)
+    internal suspend fun siteCover(source: String, hit: com.github.avbox.osc.api.DoubanSuggestion): String? {
+        if (source.isBlank() || ApiConfig.get().getSource(source)?.isSearchable() != true) return null
+        val key = source to hit.id
+        sitePosters.get(key)?.let { return it }
+        posterSlots.acquire()
+        try {
+            return sitePosters.get(key) ?: kotlinx.coroutines.withTimeoutOrNull(4500L) {
+                val matches = sourceViewModel.lookupSearch(source, hit.title)
+                com.github.avbox.osc.api.stationPoster(hit, matches)?.also { sitePosters.put(key, it) }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { return null }
+        finally { posterSlots.release() }
+    }
+
+    internal suspend fun recommendationCover(hit: com.github.avbox.osc.api.DoubanSuggestion) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { publicDouban.cover(hit) }
+
+    private val _recommendations = MutableStateFlow<List<com.github.avbox.osc.api.DoubanSuggestion>>(emptyList())
+    internal val recommendations = _recommendations.asStateFlow()
+    internal val shortReviews = MutableStateFlow<Pair<String?,List<com.github.avbox.osc.bean.DoubanReview>>?>(null)
+    private var socialJob:kotlinx.coroutines.Job?=null
+    private var socialKey:List<Any?>?=null
+
+    private fun loadSocial(query:com.github.avbox.osc.api.DoubanRatingQuery?) {
+        val key=query?.let { listOf(it) }
+        if(key==socialKey) return
+        socialKey=key
+        socialJob?.cancel()
+        matchedSubjects.value = null
+        _recommendations.value=emptyList()
+        shortReviews.value=null
+        if(query==null) return
+        socialJob=viewModelScope.launch {
+            var fromAlias = false
+            var subject = reviewSubject()
+            if (subject == null && query.binding == null) {
+                val hit = TmdbPoster.matchedTitle(query.title, query.year)
+                if (hit != null && key == socialKey) {
+                    val names = listOf(hit.title, hit.originalTitle).distinct().filter {
+                        it.isNotBlank() && !com.github.avbox.osc.api.DoubanRatingResolver.sameTitle(it, query.title)
+                    }
+                    for (name in names) {
+                        subject = publicDouban.subjectId(query.copy(title = name, altTitle = query.title))
+                        if (subject != null) { fromAlias = true; break }
+                    }
+                }
+                if (subject == null) subject = kotlinx.coroutines.withTimeoutOrNull(8000L) {
+                    matchedSubjects.first { it?.first == query }?.second
+                }
+            }
+            val id = subject
+            if (fromAlias && id != null && key == socialKey && doubanRating.value == null && query.binding == null &&
+                query.sourceScore == null && query.subjectId.isNullOrBlank()) {
+                doubanLoader.load(query.copy(subjectId = id))
+            }
+            if(key!=socialKey) return@launch
+            if(id!=null) launch {
+                val hits=publicDouban.recommendations(id)
+                if(key==socialKey) _recommendations.value=hits
+            }
+            val rows=id?.let { loadReviews(it,false) }.orEmpty()
+            if(key==socialKey) shortReviews.value=id to rows
         }
     }
 
     fun ensureTmdbDetail(name: String?, altName: String?, year: Int) {
         if (name.isNullOrBlank()) {
-            recommendationsJob?.cancel()
-            _recommendations.value = emptyList()
             detailRatingsJob?.cancel()
             _tmdbDetail.value = null
             _mdbListRatings.value = emptyMap()
@@ -261,17 +311,19 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         val key = listOf(name, altName, year, epoch, mdbListKey)
         if (tmdbDetailKey == key) return
         tmdbDetailKey = key
-        recommendationsJob?.cancel()
-        _recommendations.value = emptyList()
         val cached = TmdbPoster.cachedDetail(name, year, altName)
         _tmdbDetail.value = cached
         detailRatingsJob?.cancel()
         _mdbListRatings.value = emptyMap()
         detailRatingsJob = viewModelScope.launch {
-            val resolved = cached ?: TmdbPoster.resolveDetail(name, year, altName)
+            val resolved = cached?.let { TmdbPoster.refreshMissingRating(TmdbPoster.refreshCompanyMetadata(it)) } ?: TmdbPoster.resolveDetail(name, year, altName)
+                ?: run {
+                    kotlinx.coroutines.delay(1800)
+                    if (tmdbDetailKey != key) return@launch
+                    TmdbPoster.resolveDetail(name, year, altName)
+                }
             if (tmdbDetailKey != key || resolved == null) return@launch
             _tmdbDetail.value = resolved
-            loadRecommendations(resolved)
             val ratings = MdbListRatings.ratings(resolved.tmdbId, resolved.mediaType, mdbListKey)
             if (tmdbDetailKey == key) _mdbListRatings.value = ratings.orEmpty()
         }
@@ -1074,6 +1126,7 @@ class DetailViewModel : ViewModel(), TmdbPosterCache {
         val videos = info.movie?.videoList.orEmpty()
         val fresh = videos.filter {
             !it.id.isNullOrEmpty() && it.name?.trim() == searchTitle
+                    && (it.year <= 0 || (vodInfo?.year ?: 0) <= 0 || it.year == vodInfo?.year)
                     && !usedSourceKeys.contains(it.sourceKey)
                     && it.sourceKey != sourceKey
         }.filter { candidateKeys.add(candidateKey(it)) }

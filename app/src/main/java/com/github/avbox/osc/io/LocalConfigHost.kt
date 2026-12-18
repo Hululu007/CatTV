@@ -675,3 +675,50 @@ private fun queryDisplayName(context: Context, uri: Uri): String? {
         }
     }
 }
+
+internal data class MixedSite(val key:String, val name:String, val ext:String, val enabled:Boolean=true)
+
+internal object MixedSources {
+    private fun folder() = File(FileUtils.externalFilesPath(), "config/mixed")
+    private fun config() = File(folder(), "mixed.json")
+    fun load(): List<MixedSite> {
+        if (!config().isFile) return emptyList()
+        return com.google.gson.JsonParser.parseString(config().readText()).asJsonObject.getAsJsonArray("localOrder").map {
+            com.google.gson.Gson().fromJson(it, MixedSite::class.java)
+        }
+    }
+    fun add(context:Context, uri:Uri): MixedSite {
+        val name = safeFileName(getDisplayName(context, uri))
+        require(isLocalSpiderName(name))
+        val ext = name.takeLast(2).lowercase()
+        val bytes = requireNotNull(readBytes(context,uri,MAX_CONFIG_SIZE))
+        require(bytes.isNotEmpty())
+        val key = ext + "_" + requireNotNull(MD5.encode(uri.toString())).take(16)
+        val dir = folder().apply { mkdirs() }
+        atomic(File(dir,"$key.$ext"),bytes)
+        return MixedSite(key,localSourceName(name),ext)
+    }
+    private fun atomic(file:File, bytes:ByteArray) {
+        val target = android.util.AtomicFile(file)
+        val out = target.startWrite()
+        try { out.write(bytes); target.finishWrite(out) }
+        catch (e:Exception) { target.failWrite(out); throw e }
+    }
+    fun compose(items:List<MixedSite>, base:String):String {
+        val gson = com.google.gson.Gson()
+        val sites = items.filter { it.enabled }.map {
+            require(it.key.matches(Regex("(py|js)_[a-f0-9A-F]+")) && it.ext == it.key.substringBefore("_"))
+            val file = it.key+"."+it.ext
+            val name = it.ext.uppercase()+" · "+it.name
+            val packed = if(it.ext=="py") PySourcePack.packLocal(file,name,it.key)
+                else PySourcePack.packLocalJs("$base/$file",name,it.key)
+            com.google.gson.JsonParser.parseString(packed).asJsonObject.getAsJsonArray("sites")[0]
+        }
+        return gson.toJson(mapOf("sites" to sites, "localOrder" to items))
+    }
+    fun save(items:List<MixedSite>):String {
+        val url = requireNotNull(toClanApi(config().absolutePath,Environment.getExternalStorageDirectory().absolutePath))
+        atomic(config(),compose(items,url.substringBeforeLast('/')).toByteArray())
+        return url
+    }
+}

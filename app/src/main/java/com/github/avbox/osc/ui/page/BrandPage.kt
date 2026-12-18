@@ -105,8 +105,9 @@ private fun image(path:String)="https://image.tmdb.org/t/p/"+(if(path.endsWith("
 @Composable internal fun BrandStrip(vm:HomeViewModel, openBrand:(String)->Unit){
     val data=catalogState()?:return
     Text("影视与动画厂牌",Modifier.padding(16.dp),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+    val limit = if (com.github.avbox.osc.ui.adaptive().tablet) 20 else 8
     LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        items(data.items.take(8),key={it.id}){b->BrandTile(vm,b,Modifier.width(162.dp).aspectRatio(.94f)){openBrand(b.id)}}
+        items(data.items.distinctBy { it.id }.take(limit),key={it.id}){b->BrandTile(vm,b,Modifier.width(162.dp).aspectRatio(.94f)){openBrand(b.id)}}
     }
 
 }
@@ -229,7 +230,7 @@ private fun image(path:String)="https://image.tmdb.org/t/p/"+(if(path.endsWith("
     LaunchedEffect(b.id,type,sort,year){ worksGrid.scrollToItem(0) }
     val scope=rememberCoroutineScope()
     var resolving by remember{mutableStateOf(false)}
-    val configured=KV.get(KVKeys.TMDB_API_KEY,"").isNotBlank()
+    val configured=com.github.avbox.osc.util.TmdbImages.apiKey().isNotBlank()
     val types=when(type){"电影"->listOf("movie");"剧集"->listOf("tv");else->listOf("movie","tv")}
     val local=b.works.filter{it.type in types && (year.toIntOrNull()==null || it.year.toString()==year)}
     LaunchedEffect(b,type,sort,year,page,refresh){

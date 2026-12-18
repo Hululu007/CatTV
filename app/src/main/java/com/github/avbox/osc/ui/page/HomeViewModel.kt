@@ -98,8 +98,12 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
             val backdrops = TmdbPoster.cachedBackdrops(video.name, video.year, video.en)
                 ?: TmdbPoster.resolveBackdrops(video.name, video.year, video.en)
             backdrops.firstOrNull { it.isNotBlank() }?.let { return@withContext it }
+        } else {
+            val posters = TmdbPoster.cachedImages(video.name, video.year, video.en)
+                ?: TmdbPoster.resolveImages(video.name, video.year, video.en)
+            posters.firstOrNull { it.isNotBlank() }?.let { return@withContext it }
         }
-        val detail = TmdbPoster.cachedDetail(video.name, video.year, video.en)
+        val detail = TmdbPoster.cachedDetail(video.name, video.year, video.en)?.let { TmdbPoster.refreshMissingRating(it) }
             ?: TmdbPoster.resolveDetail(video.name, video.year, video.en)
             ?: return@withContext ""
         val choices = TmdbPoster.posterChoices(detail.mediaType ?: return@withContext "", detail.tmdbId, null)
@@ -138,7 +142,18 @@ class HomeViewModel : ViewModel(), TmdbPosterCache {
     }
 
     suspend fun heroDoubanRating(video: Movie.Video): Double? {
-        val score = com.github.avbox.osc.api.DoubanRatings.rememberScore(video.name, video.year, resolveHeroDoubanRating(video))
+        val ratings = com.github.avbox.osc.api.DoubanRatings
+        val title = video.name.orEmpty().trim()
+        val found = ratings.sourceScore(video, ApiConfig.get().getSource(video.sourceKey)?.let {
+            com.github.avbox.osc.sourcedata.SourceHelper.isDoubanSource(it)
+        } == true) ?: ratings.rememberedScore(title, video.year)
+            ?: ratings.parseBinding(video.doubanId.orEmpty())?.let { ratings.score(it) }
+            ?: title.takeIf { it.isNotBlank() }?.let {
+                com.github.avbox.osc.api.DoubanPublicRatings().lookup(
+                    com.github.avbox.osc.api.DoubanRatingQuery(it, video.year, video.sourceKey, video.id,
+                        video.doubanId, null, null, false, video.en))
+            } ?: resolveHeroDoubanRating(video)
+        val score = ratings.rememberScore(video.name, video.year, found)
         if (score != null) video.doubanScore = score
         return score
     }

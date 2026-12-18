@@ -21,8 +21,20 @@ object TmdbImages {
         configEpochFlow.value = configEpochFlow.value + 1
     }
 
+    internal fun selectKey(personal: String, base: String, bundled: String): String =
+        personal.trim().ifEmpty {
+            if (base.trim().trimEnd('/') in setOf("", KVKeys.TMDB_API_BASE_DEFAULT, "https://api.themoviedb.org")) bundled else ""
+        }
+
+    fun apiKey(personal: String = KV.get(KVKeys.TMDB_API_KEY, ""),
+               base: String = KV.get(KVKeys.TMDB_API_BASE, "")): String =
+        selectKey(personal, base, com.github.avbox.osc.BuildConfig.TMDB_DEFAULT_KEY)
+
+    fun enabled(): Boolean = if (KV.contains(KVKeys.TMDB_ENABLE)) KV.get(KVKeys.TMDB_ENABLE, false)
+        else apiKey("", KV.get(KVKeys.TMDB_API_BASE, "")).isNotEmpty()
+
     fun isActive(): Boolean = try {
-        KV.get(KVKeys.TMDB_ENABLE, false) && KV.get(KVKeys.TMDB_API_KEY, "").isNotBlank()
+        enabled() && apiKey().isNotBlank()
     } catch (e: Exception) {
         AppLog.e("TmdbImages", e)
         false
@@ -63,6 +75,8 @@ object TmdbImages {
 
     fun stillUrl(stillPath: String): String =
         stillUrl(readImageBase(), stillPath)
+
+    fun companyBadgeUrl(path:String):String = imageBaseUrl(readImageBase()) + "/w185" + path
 
     fun logoUrl(logoPath: String): String =
         logoUrl(readImageBase(), logoPath)

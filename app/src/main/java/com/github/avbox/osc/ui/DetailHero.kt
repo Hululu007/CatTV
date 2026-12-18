@@ -115,7 +115,7 @@ private const val DetailTopScrimAlpha = 0.32f
 
 private const val HeroCircleAlpha = 0.6f
 
-private const val HERO_IMAGE_HEIGHT_RATIO = 0.57f
+private const val HERO_IMAGE_HEIGHT_RATIO = 0.53f
 
 private const val HERO_ROLL_INTERVAL_MS = 5000L
 
@@ -145,7 +145,7 @@ private val DetailTopScrimExtra = 24.dp
 
 private val HeroImageMinHeight = 280.dp
 
-private val HeroImageMaxHeight = 460.dp
+private val HeroImageMaxHeight = 428.dp
 
 private val HeroContentHorizontalPadding = 16.dp
 
@@ -502,19 +502,17 @@ private fun DetailHeroInfoBlock(
         }
         }
         @Composable fun actions() {
+            val tablet = adaptive().tablet
+            @Composable fun play(playModifier: Modifier) {
         val playInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = onPlay,
-            modifier = Modifier
-                .padding(top = HeroActionSpacing)
-                .then(if (flat) Modifier.widthIn(min = HeroPlayCapsuleMinWidth) else Modifier.fillMaxWidth())
-                .height(HeroPlayCapsuleHeight)
-                .pressScale(playInteraction, PLAYER_PRESS_SCALE)
-                .detailFrostedSurface(CircleShape),
-            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.Black),
+            modifier = playModifier.height(48.dp)
+                .pressScale(playInteraction, PLAYER_PRESS_SCALE),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             elevation = ButtonDefaults.buttonElevation(),
             shapes = PressMorphButtonShapes,
-            contentPadding = PaddingValues(horizontal = HeroPlayCapsuleHorizontalPadding),
+            contentPadding = PaddingValues(horizontal = 4.dp),
             interactionSource = playInteraction,
         ) {
             Image(
@@ -531,6 +529,8 @@ private fun DetailHeroInfoBlock(
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
+            }
+            @Composable fun shortcuts(buttonModifier: Modifier) {
         DetailActionRow(
             followed = followed,
             collected = collected,
@@ -538,8 +538,21 @@ private fun DetailHeroInfoBlock(
             onMusic = onMusic,
             onCast = onCast,
             onFollow = onFollow,
-            modifier = Modifier.padding(top = HeroButtonRowSpacing),
+            modifier = buttonModifier,
         )
+            }
+            val container = Modifier.fillMaxWidth().padding(top = HeroActionSpacing)
+            if (tablet) {
+                Column(container, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    play(Modifier.fillMaxWidth())
+                    shortcuts(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(container, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    play(Modifier.weight(1.25f))
+                    shortcuts(Modifier.weight(1f))
+                }
+            }
         }
         if (adaptive().split && !flat) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -563,22 +576,18 @@ internal fun DetailActionRow(
     onFollow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val host = androidx.compose.ui.platform.LocalContext.current as? DetailActivity
-    val labels = listOf(R.string.detail_short_music, R.string.common_cast, R.string.tab_following,
-        if (collected) R.string.detail_uncollect else R.string.detail_collect, R.string.player_picture_in_picture)
-    val icons = listOf(R.drawable.ic_detail_music_player, R.drawable.ic_detail_cast,
-        R.drawable.ic_tab_following, if (collected) R.drawable.ic_tab_collect_filled else R.drawable.ic_tab_collect, R.drawable.ic_detail_pip)
-    val actions: List<() -> Unit> = listOf(onMusic, onCast, onFollow,
-        onCollect, { host?.requestDetailPip() })
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val labels = listOf(R.string.detail_short_music, if (collected) R.string.detail_uncollect else R.string.detail_collect, R.string.tab_following)
+    val icons = listOf(R.drawable.ic_detail_music_player, if (collected) R.drawable.ic_tab_collect_filled else R.drawable.ic_tab_collect, R.drawable.ic_tab_following)
+    val actions = listOf(onMusic, onCollect, onFollow)
+    val ink=if(com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState().value) Color.White else Color.Black
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         labels.forEachIndexed { index, label ->
             Box(
                 Modifier.weight(1f).height(48.dp)
-                    .playerPressEffect(onTap = actions[index])
-                    .detailFrostedSurface(RoundedCornerShape(16.dp)),
+                    .playerPressEffect(onTap = actions[index]),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(icons[index]), stringResource(label), tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(painterResource(icons[index]), stringResource(label), tint = if((index==1 && collected)||(index==2 && followed)) Color(0xFFFFB648) else ink, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -663,13 +672,39 @@ private fun DetailHeroTitle(vm: DetailViewModel, title: String, altTitle: String
                 .height(HeroLogoHeight),
             contentAlignment = Alignment.Center,
         ) {
+            var ready by remember(logo) { mutableStateOf(false) }
             AsyncImage(
+                onSuccess = { ready = true },
                 model = TmdbImages.logoUrl(logo),
                 contentDescription = title,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().titleSweep(logo,ready),
             )
         }
+    }
+}
+
+@Composable
+private fun Modifier.titleSweep(id:String, ready:Boolean=true):Modifier {
+    val x = remember(id) { androidx.compose.animation.core.Animatable(-0.4f) }
+    LaunchedEffect(id,ready) {
+        if (ready) {
+            delay(300)
+            x.animateTo(1.4f,androidx.compose.animation.core.tween(1150))
+        }
+    }
+    return graphicsLayer {
+        compositingStrategy = if(x.value in -0.35f..1.35f)
+            androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        val pos = x.value * size.width
+        if(x.value in -0.35f..1.35f) drawRect(
+            brush=androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color.Transparent,Color.White.copy(alpha=.36f),Color.Transparent),
+                androidx.compose.ui.geometry.Offset(pos-size.width*.15f,0f),
+                androidx.compose.ui.geometry.Offset(pos+size.width*.15f,size.width*.08f)),
+            blendMode=androidx.compose.ui.graphics.BlendMode.SrcAtop)
     }
 }
 
@@ -683,7 +718,7 @@ private fun DetailHeroTitleText(title: String, color: Color) {
         textAlign = TextAlign.Center,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().titleSweep(title),
     )
 }
 
@@ -888,6 +923,7 @@ private fun DetailHeroPosterImage(
             name = title,
             pic = picture,
             size = sizes.poster,
+            visibleHero = true,
             year = year,
             altName = altTitle,
             tmdbPath = fixedPath,

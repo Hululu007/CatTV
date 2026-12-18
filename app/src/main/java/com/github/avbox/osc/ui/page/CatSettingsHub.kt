@@ -65,6 +65,8 @@ private val indexEntries = listOf(
     7 to R.string.card_custom_enabled,
     7 to R.string.card_preview_title,
     7 to R.string.card_navigation_title,
+    7 to R.string.home_all_categories,
+    7 to R.string.navigation_cards,
     7 to R.string.card_restore_default,
     7 to R.string.rating_display_settings,
     3 to R.string.settings_search_threads,
@@ -83,7 +85,7 @@ private val indexEntries = listOf(
 )
 private val extraTitles = listOf("站点", "频道与换台", "分级与徽章")
 private val titles = listOf("点播","直播","TMDB","播放器","播放偏好","字幕与音轨","外观与主题","首页与展示","备份与同步","网络设置","存储与缓存","高级设置","关于 CatTV")
-private val groups = mapOf("资源与服务" to listOf(0,1,2),"播放与观看" to listOf(3,4,5,14),"个性化" to listOf(6,7,15),"系统与数据" to (8..12).toList())
+private val groups = mapOf("资源与服务" to listOf(0,1,2),"播放与观看" to listOf(3,4,5,14),"个性化" to listOf(6,7,15),"系统与数据" to listOf(8,9,10,11,16,12))
 private val terms = listOf("资源配置 接口 订阅 猫源 解析","频道 换台 台标 网速 时间 直播源","影视元数据 TMDB 刮削 徽章 图片","搜索 线程 内核 解码 渲染 比例 缓冲 预加载 隧道 MPV","倍速 长按 手势 全屏 旋转 弹幕 线路 跳过 片头 片尾 画中画 无痕 历史合并 后台","字幕位置 横向 纵向 AAC","语言 动画 状态栏 毛玻璃 字体颜色 应用图标 主题设置 界面布局模式 平板","历史观看 海报排列数 评分 默认启动页 导航 收藏 轮播 艺术字","导入 导出 恢复","加密 DNS DoH","清理缓存","运行组件 Node.js Python QuickJS","版本 检查更新")
 @Composable
 internal fun CatSettingsHub(version: String, start: Dp, bottom: Dp, detail: @Composable (Int) -> Unit) {
@@ -108,8 +110,8 @@ internal fun CatSettingsHub(version: String, start: Dp, bottom: Dp, detail: @Com
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text("搜索设置") }, shape = RoundedCornerShape(24.dp),
                     trailingIcon = { if (query.isNotEmpty()) TextButton({ query = "" }) { Text("清除") } })
-                val labels = titles + extraTitles
-                val keywords = terms + listOf("搜索 解析 接口 站点数量 延迟", "直播 网速 时间 换台", "徽章 分级")
+                val labels = titles + extraTitles + "联系与反馈"
+                val keywords = terms + listOf("搜索 解析 接口 站点数量 延迟", "直播 网速 时间 换台", "徽章 分级", "QQ 群 频道 交流 联系 反馈")
                 val matches = labels.indices.filter { it != 13 && (labels[it] + keywords[it]).contains(query.trim(), true) }
                 val hits = if (query.isBlank()) emptyList() else indexEntries.map { it.first to context.getString(it.second) }
                     .filter { it.second.contains(query.trim(), true) }.distinct()
@@ -154,15 +156,15 @@ internal fun CatSettingsHub(version: String, start: Dp, bottom: Dp, detail: @Com
                 Spacer(Modifier.height(8.dp))
             }
             if (split || selected >= 0) {
-                val id = if (selected < 0 || selected == 13) 3 else selected % titles.size
+                val id = if (selected < 0 || selected == 13) 3 else if (selected == 16) 16 else selected % titles.size
                 Column(Modifier.weight(if (split) .61f else 1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 12.dp)) {
                         if (!split) TextButton({ selected = -1 }) { Text("‹ 返回") }
-                        Text(extraTitles.getOrNull(id) ?: titles[id], style = MaterialTheme.typography.headlineSmall)
+                        Text(if (id == 16) "联系与反馈" else extraTitles.getOrNull(id) ?: titles[id], style = MaterialTheme.typography.headlineSmall)
                     }
                     holder.SaveableStateProvider(id) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            CompositionLocalProvider(LocalSettingsTarget provides target) { detail(id) }
+                            if (id == 16) ContactPage() else CompositionLocalProvider(LocalSettingsTarget provides target) { detail(id) }
                             Spacer(Modifier.height(84.dp))
                         }
                     }

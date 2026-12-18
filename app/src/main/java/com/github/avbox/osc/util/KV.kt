@@ -75,6 +75,8 @@ object KV {
         return matched
     }
 
+    internal fun flushBackupWrites() { requireStore().sync() }
+
     private fun requireStore(): MMKV {
         val instance = store
         if (instance == null) throw IllegalStateException("KV.init(Context) 未调用") // i18n: keep(异常消息)

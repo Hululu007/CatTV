@@ -58,6 +58,8 @@ class DefaultSubtitleEngine : SubtitleEngine {
     private var attachedPlayer: KernelPlayer? = null
     private var onSubtitlePreparedListener: SubtitleEngine.OnSubtitlePreparedListener? = null
     private var subtitleChangeListener: SubtitleEngine.OnSubtitleChangeListener? = null
+    var onAss: ((String, KernelPlayer) -> Unit)? = null
+    var assDelayMs = 0L
     var mergeSameTime: Boolean = false
 
     override fun bindToMediaPlayer(mediaPlayer: KernelPlayer?) {
@@ -100,6 +102,13 @@ class DefaultSubtitleEngine : SubtitleEngine {
                         " src=" + (if (p.startsWith("data:")) "inline" else p))
                 setSubtitleDelay(SubtitleHelper.timeDelay)
                 notifyPrepared()
+                val raw = result.content
+                val player = attachedPlayer
+                if (player is com.github.avbox.osc.player.ExoPlayer && !mergeSameTime &&
+                    com.github.avbox.osc.player.state.PlaybackSettingsState.config.nativeAss &&
+                    raw != null && raw.length <= 4194304 && raw.take(1024).contains("[Script Info]")) {
+                    onAss?.invoke(raw, player)
+                }
 
                 val subtitlePath = result.subtitlePath ?: ""
                 if (subtitlePath.startsWith("http://") || subtitlePath.startsWith("https://")) {
@@ -180,6 +189,7 @@ class DefaultSubtitleEngine : SubtitleEngine {
         }
         loadedSubtitles = null
         val ms = requireNotNull(milliseconds) { "subtitle delay is not set" }
+        assDelayMs += ms
         for (i in currentSubtitles.indices) {
             val subtitle = currentSubtitles[i]
             val start = subtitle.start ?: continue
@@ -211,6 +221,7 @@ class DefaultSubtitleEngine : SubtitleEngine {
     }
 
     override fun reset() {
+        assDelayMs = 0L
         stop()
         loadedSubtitles = null
         uiRenderTask = null

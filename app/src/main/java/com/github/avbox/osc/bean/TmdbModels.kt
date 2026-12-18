@@ -30,6 +30,10 @@ data class TmdbDetail(
     val releaseDate: String? = null,
     val tmdbId: Int = 0,
     val mediaType: String? = null,
+    val suggestions:List<TmdbSearchHit>? = null,
+    val badgeCompanies: Map<String,String>? = null,
+    val badgeCompanyLogos: Map<String,String>? = null,
+    val badgeNetworks: Map<String,String>? = null,
     val originalLanguage: String? = null,
 )
 

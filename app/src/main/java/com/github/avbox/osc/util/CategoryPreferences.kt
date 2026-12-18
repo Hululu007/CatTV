@@ -1,0 +1,35 @@
+package com.github.avbox.osc.util
+
+import androidx.compose.runtime.*
+
+internal enum class CategoryStyle {
+    Auto, Gallery, Midnight, Duo, Steps, Panorama, Filmstrip, Classic, Cinema, Fan, Mosaic, Index, Hidden;
+
+    val gallerySize get() = when (this) {
+        Gallery -> 5
+        Duo -> 2
+        Midnight, Steps, Panorama -> 3
+        Filmstrip -> 4
+        else -> 0
+    }
+
+    val pictureLimit get() = gallerySize.takeIf { it > 0 } ?: 4
+
+    val explicitlyShown get() = this != Auto && this != Hidden
+
+    fun visible(hasNavigation: Boolean) = this != Hidden && (this != Auto || !hasNavigation)
+
+    companion object {
+        fun decode(value: String) = entries.firstOrNull { it.name == value } ?: Auto
+    }
+}
+
+internal object CategoryPreferences {
+    private const val KEY = "home_category_style_v1"
+    var style by mutableStateOf(CategoryStyle.decode(KV.get(KEY, "")))
+        private set
+
+    fun select(value: CategoryStyle) {
+        if (KV.put(KEY, value.name)) style = value
+    }
+}

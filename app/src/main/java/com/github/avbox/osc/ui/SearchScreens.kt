@@ -113,12 +113,13 @@ internal fun hideIme(activity: android.app.Activity?) {
 internal fun LayoutSwitchAction(
     selected: SearchSettingsState.SearchLayout,
     onSelect: (SearchSettingsState.SearchLayout) -> Unit,
+    onSources: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         Icon(
             painter = painterResource(R.drawable.ic_more_vert),
-            contentDescription = stringResource(R.string.search_result_layout),
+            contentDescription = stringResource(R.string.search_settings),
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
@@ -139,6 +140,12 @@ internal fun LayoutSwitchAction(
                     .padding(horizontal = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                LayoutSwitchCard(
+                    iconRes = R.drawable.ic_pref_search_threads,
+                    label = stringResource(R.string.search_sources_menu),
+                    selected = false,
+                    onClick = { expanded = false; onSources() },
+                )
                 LayoutSwitchCard(
                     iconRes = R.drawable.ic_layout_horizontal,
                     label = stringResource(R.string.search_result_layout_horizontal),

@@ -39,6 +39,14 @@ class ConfigManageActivity : BaseActivity() {
         ViewModelProvider(this, ConfigManageViewModel.defaultFactory())[ConfigManageViewModel::class.java]
     }
 
+    private val mixedLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        if (it.isNotEmpty()) configVm.addMixed(applicationContext, it)
+    }
+    fun pickMixedFiles() {
+        SpiderStorageNotice.suppress()
+        mixedLauncher.launch(arrayOf("*/*"))
+    }
+
     private val pythonLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
         if (files.isNotEmpty()) configVm.importPython(applicationContext, files)
     }

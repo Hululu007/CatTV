@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -243,7 +245,7 @@ fun PlayerTopBar(state: PlayerUiState, actions: PlayerActions, onPictureInPictur
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
-                            if (!state.previewMode && playerBadgeDisplay()?.player == true) {
+                            if (!state.previewMode && playerBadgeDisplay()?.let { it.player && it.followControls } == true) {
                                 PlayerMediaBadges(state, Modifier.padding(top = 5.dp))
                             }
                         }
@@ -282,7 +284,17 @@ fun PlayerTopBar(state: PlayerUiState, actions: PlayerActions, onPictureInPictur
                             )
                         }
                         if (showActionsInTopBar) {
-                            if (cinemaPlayerLayout(state)) CinemaTopActions(actions, onPictureInPicture, com.github.avbox.osc.util.DanmuSettingsState.config.open) else PlayerActionIcons(actions = actions)
+                            val cinema = cinemaPlayerLayout(state)
+                            val badgeHeight = playerBadgeDisplay()?.let {
+                                com.github.avbox.osc.ui.components.BadgeShelf.opt("height", "22")
+                                    .toIntOrNull()?.coerceIn(16, 36)
+                            } ?: 22
+                            val buttonHeight = if (cinema) 48.dp * playerControlScale() else playerDim(R.dimen.vs_60)
+                            val shift = firstBadgeOffset(badgeHeight, buttonHeight.value).dp
+                            Box(Modifier.offset(y = shift)) {
+                                if (cinema) CinemaTopActions(actions, onPictureInPicture, com.github.avbox.osc.util.DanmuSettingsState.config.open)
+                                else PlayerActionIcons(actions = actions)
+                            }
                         }
                     }
                 }
@@ -303,13 +315,24 @@ private fun batteryIcon(state: PlayerUiState): Int = when {
 
 @Composable
 internal fun PlayerMediaBadges(state: PlayerUiState, modifier: Modifier = Modifier) {
+    if (state.previewMode) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+        .take(12).filterIsInstance<com.github.avbox.osc.ui.DetailActivity>().firstOrNull()
+    val detail = activity?.playbackMetadata?.collectAsState()?.value
     com.github.avbox.osc.ui.components.MediaBadgeRow(
-        listOf(state.videoQuality, state.mediaBadgeFormats, state.title).joinToString(" "),
+        state.mediaBadgeFormats,
         modifier,
         onVideo = true,
+        detail = detail,
+        release = state.title + " " + state.badgeFilename,
     )
 }
 
 internal fun playerBadgeDisplay() = com.github.avbox.osc.util.AppContextHolder.context()?.let {
     com.github.avbox.osc.ui.components.MediaBadges.display
 }
+
+// The video size label has 2dp top padding and the badge strip another 5dp.
+internal fun firstBadgeOffset(badgeHeight: Int, buttonHeight: Float): Float =
+    (7f + (badgeHeight - buttonHeight) / 2f).coerceIn(-12f, 0f)

@@ -212,6 +212,13 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (!isTmdb) {
+                            if (isVod && currentItems.isNotEmpty()) {
+                                TopBarActionBox(
+                                    iconRes = R.drawable.ic_episode_grid_all,
+                                    contentDescription = stringResource(R.string.config_manage_multiple),
+                                    onClick = { vm.enterManageMode() },
+                                )
+                            }
                             if (canSwitchRepo) {
                                 TopBarActionBox(
                                     iconRes = R.drawable.ic_switch_repo,
@@ -253,6 +260,7 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
             )
             if (isVod) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    if (context is ConfigManageActivity) MixedPanel(vm,context)
                     val count = vodItems.count { kindFilter.value.isEmpty() || classified[it] == kindFilter.value }
                     Text("${count} 个接口", Modifier.padding(start = 8.dp, bottom = 6.dp),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -387,7 +395,8 @@ fun ConfigManageScreen(initialMode: String? = null, onNavigateBack: () -> Unit) 
                                     }
                                 },
                                 onLongClick = {
-                                    vm.longPressSelect(value)
+                                    if (vodMode) vm.openEdit(item)
+                                    else vm.longPressSelect(value)
                                 },
                                 onCheckedChange = { checked ->
                                     if (checked) {

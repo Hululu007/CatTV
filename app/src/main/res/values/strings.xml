@@ -102,8 +102,14 @@
     <string name="home_recommend">推荐</string>
     <string name="home_all_categories">全部分类</string>
 
+    <string name="search_sources_menu">搜索来源</string>
+    <string name="search_sources_filter">查找站点，如音乐、短视频</string>
+    <string name="search_sources_tip">只搜索勾选的站点，首页仍可正常使用</string>
+    <string name="search_sources_clear">取消匹配项</string>
+    <string name="search_sources_all">选中匹配项</string>
+    <string name="search_sources_apply">应用 · 已选 %1$d / %2$d</string>
     <string name="search_settings">搜索设置</string>
-    <string name="search_no_site">未选择搜索站点，请到首页「搜索设置」里勾选</string>
+    <string name="search_no_site">未选择搜索站点，请点搜索框右侧的 ⋮ 打开「搜索来源」</string>
     <string name="search_history">搜索历史</string>
     <string name="search_history_clear">清空搜索历史</string>
     <string name="search_history_empty">暂无搜索历史</string>
@@ -667,7 +673,7 @@
     <string name="detail_episode_cover_number">第%1$d集</string>
     <string name="settings_auto_exit_pip">退出自动画中画</string>
     <string name="detail_douban_short">豆</string>
-    <string name="media_badges_title">媒体徽章</string>
+    <string name="media_badges_title">影视徽章</string>
     <string name="media_badges_enable">启用媒体徽章</string>
     <string name="media_badges_player">在播放器中显示</string>
     <string name="media_badges_follow">随播放控件显示或隐藏</string>
@@ -706,7 +712,7 @@
     <string name="card_preview_landscape">横向卡片</string>
 
 <string name="card_preview_no_progress">当前影片暂无观看进度</string>
-<string-array name="card_preview_patterns"><item>轮播图</item><item>双列海报</item><item>三列海报</item><item>侧边信息卡</item><item>纵向图文</item><item>列表序号预览</item><item>标准堆叠</item><item>瀑布流</item><item>大小混合拼贴</item><item>横向背景</item><item>观看进度</item></string-array>
+<string-array name="card_preview_patterns"><item>轮播图</item><item>双列海报</item><item>三列海报</item><item>侧边信息卡</item><item>纵向图文</item><item>序号海报</item><item>标准堆叠</item><item>瀑布流</item><item>三格拼贴</item><item>宽幅横屏</item><item>观看进度</item></string-array>
 
 <string name="card_select_view">选择视图</string><string name="card_select_data">选择数据源</string><string name="card_apply_home">应用到主页</string>
 <string name="home_clover_browse">四叶草内容筛选</string><string name="home_browse_title">浏览内容</string><string name="home_browse_hint">选好分类与筛选条件后查看</string><string name="home_browse_view">查看内容</string>
@@ -716,7 +722,7 @@
 <string name="card_batch_add">批量添加</string>
 <string name="card_batch_hint">一次勾选多个分类，都使用刚才选中的视图</string>
 <string name="card_sample_synopsis">在一家不起眼的照相馆里，两位伙伴接下不同的委托，走进照片中的时光，在一段段故事里寻找答案。</string>
-<string-array name="card_view_descriptions"><item>2:3 竖版海报卡片</item><item>16:9 横版封面卡片</item><item>大图封面轮播</item><item>双列竖版海报</item><item>三列竖版海报</item><item>左侧海报 + 右侧信息</item><item>横版封面 + 下方信息</item><item>影片序号与封面列表</item><item>标准堆叠轮播（无描述）</item><item>不同高度的海报排列</item><item>大小海报混合排列</item><item>横向背景与标题</item><item>影片封面与观看进度</item><item>紧凑型海报与信息</item><item>竖版海报堆叠轮播（无描述）</item></string-array>
+<string-array name="card_view_descriptions"><item>2:3 竖版海报卡片</item><item>16:9 横版封面卡片</item><item>大图封面轮播</item><item>双列竖版海报</item><item>三列竖版海报</item><item>左侧海报 + 右侧信息</item><item>横版封面 + 下方信息</item><item>影片序号与封面列表</item><item>标准堆叠轮播（无描述）</item><item>不同高度的海报排列</item><item>大小海报混合排列</item><item>宽银幕封面与片名</item><item>影片封面与观看进度</item><item>紧凑型海报与信息</item><item>竖版海报堆叠轮播（无描述）</item></string-array>
     <string name="card_custom_enabled">自定义首页卡片</string>
     <string name="card_restore_default">恢复默认卡片</string>
     <string name="player_scale_height">高度拉伸</string>
@@ -742,7 +748,7 @@
 <string name="card_show_title">显示标题</string>
 <string name="card_show_year">显示年份</string>
 <string-array name="card_sizes"><item>小</item><item>中</item><item>大</item></string-array>
-<string name="card_top_information">顶部信息卡</string>
+<string name="card_top_information">图文摘要</string>
 <string-array name="card_collection_styles"><item>分类竖向卡片</item><item>分类横向卡片</item><item>叠放媒体分类卡片</item><item>媒体库卡片</item><item>资源统计卡片</item></string-array>
 <string name="card_loaded_resources">当前已加载资源</string>
 <string name="card_navigation_title">导航与信息组件</string>
@@ -815,4 +821,25 @@
     <string name="hero_font_white">白色</string>
     <string name="hero_font_black">黑色</string>
     <string name="tab_brands">厂牌</string>
+    <string name="detail_available_sites">可用站源</string>
+    <string name="detail_current_site">当前资源</string>
+    <string name="settings_player_clock">播放时常显时间</string>
+    <string name="settings_player_clock_hint">控制栏收起后，仍在右上角显示当前时间</string>
+    <string name="config_manage_multiple">批量管理接口</string>
+    <string name="navigation_cards">导航卡片与资源统计</string>
+    <string name="category_style_hint">点选样式即可应用到所有接口。自动模式下，已有导航卡片时隐藏全部分类。</string>
+    <string-array name="category_styles">
+        <item>自动</item>
+        <item>斜影画廊</item><item>午夜片库</item><item>斜切双封</item>
+        <item>阶梯画册</item><item>全景光影</item><item>复古胶片</item>
+        <item>经典倒影</item><item>宽银幕</item><item>扇形海报</item>
+        <item>三联画</item><item>彩色索引</item><item>隐藏全部分类</item>
+    </string-array>
+    <string-array name="category_samples"><item>热门电影</item><item>热播剧集</item><item>热门动漫</item><item>精选综艺</item></string-array>
+    <string-array name="navigation_descriptions">
+        <item>竖版海报配金色短线，标题靠左下显示</item><item>横向剧照配渐变标题和站点标志</item><item>展开三张海报，快速查看分类内容</item>
+        <item>宽幅主图搭配两张精选封面</item><item>查看各分类已加载的资源数量</item>
+    </string-array>
+    <string-array name="showcase_titles"><item>银幕特写</item><item>电影票根</item><item>立体画廊</item><item>弧形展架</item><item>视差宽幕</item><item>镜湖倒影</item><item>拍立得</item><item>折幕影院</item></string-array>
+    <string-array name="showcase_hints"><item>宽幅剧照搭配原版海报，滑动切换影片</item><item>复古票纸、撕口和独立编号</item><item>左右滑动，海报随手势转向中央</item><item>海报沿弧线展开，滑到中央时回正</item><item>横滑时剧照与片名分层移动</item><item>海报与镜面倒影同步升降</item><item>纸质相框随滑动轻轻摆动</item><item>宽幅剧照沿垂直边缘折转</item></string-array>
 </resources>

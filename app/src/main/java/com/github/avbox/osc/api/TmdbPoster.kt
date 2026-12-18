@@ -217,6 +217,12 @@ object TmdbPoster {
         return decodePersonValue(raw)
     }
 
+    internal suspend fun matchedTitle(name: String, year: Int): TmdbSearchHit? {
+        if (!isActive() || name.isBlank()) return null
+        val hits = ensureHits(name) ?: return null
+        return pickBestWithAlias(hits, name, year)?.takeIf { year <= 0 || it.year == year }
+    }
+
     suspend fun resolveDetail(name: String?, year: Int, altName: String? = null): TmdbDetail? {
         for (candidate in nameCandidates(name, altName)) {
             val hits = ensureHits(candidate) ?: continue
@@ -480,6 +486,32 @@ object TmdbPoster {
         return decodeFreshImages(raw)
     }
 
+    private val ratingRetries = android.util.LruCache<String, Long>(128)
+
+    suspend fun refreshMissingRating(detail: TmdbDetail): TmdbDetail {
+        val type = detail.mediaType ?: return detail
+        if (detail.rating > 0 || detail.tmdbId <= 0 || !isActive() || onBackoff()) return detail
+        val key = detailKey(type, detail.tmdbId)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = ratingRetries.get(key)
+        if (last != null && now - last < 1800000L) return detail
+        val raw = requestShared(key) { fetchDetail(type, detail.tmdbId) } ?: return detail
+        val updated = decodeDetailValue(raw) ?: return detail
+        ratingRetries.put(key, now)
+        writeCached(key, raw)
+        return updated.copy(tmdbId = detail.tmdbId, mediaType = type)
+    }
+
+    suspend fun refreshCompanyMetadata(detail:TmdbDetail):TmdbDetail {
+        val type=detail.mediaType ?: return detail
+        if(detail.badgeCompanyLogos!=null || detail.tmdbId<=0 || !isActive() || onBackoff()) return detail
+        val key=detailKey(type,detail.tmdbId)
+        val raw=requestShared(key) { fetchDetail(type,detail.tmdbId) } ?: return detail
+        val updated=decodeDetailValue(raw) ?: return detail
+        writeCached(key,raw)
+        return updated.copy(tmdbId=detail.tmdbId,mediaType=type)
+    }
+
     private suspend fun ensureDetail(mediaType: String, id: Int): TmdbDetail? {
         val key = detailKey(mediaType, id)
         val cachedRaw = readCached(key)
@@ -732,7 +764,7 @@ object TmdbPoster {
     private fun onBackoff(): Boolean = System.currentTimeMillis() < backoffUntil
 
     private fun readApiKey(): String = try {
-        KV.get(KVKeys.TMDB_API_KEY, "").trim()
+        TmdbImages.apiKey()
     } catch (e: Exception) {
         AppLog.e("TmdbPoster", e)
         ""
@@ -771,7 +803,7 @@ object TmdbPoster {
 
     suspend fun recommendations(mediaType: String, id: Int): List<TmdbSearchHit> = kotlinx.coroutines.withContext(Dispatchers.IO) {
         if (id <= 0 || mediaType !in listOf("movie", "tv") || !isActive()) return@withContext emptyList()
-        val key = "cache_tmdb_recommendations_v1_${mediaType}_${id}_${MD5.encode(readApiBase())}_${java.util.Locale.getDefault().toLanguageTag()}"
+        val key = "cache_tmdb_recommendations_v2_${mediaType}_${id}_${MD5.encode(readApiBase())}_${java.util.Locale.getDefault().toLanguageTag()}"
         recommendationsLock.lock()
         try {
             var previous = emptyList<TmdbSearchHit>()

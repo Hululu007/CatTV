@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.avbox.osc.R
+import com.github.avbox.osc.util.CategoryPreferences
+import com.github.avbox.osc.util.CategoryStyle
+import androidx.compose.foundation.clickable
 import com.github.avbox.osc.ui.components.*
 
 @Composable
@@ -24,25 +27,25 @@ internal fun ThemeCardPreview(onDismiss: () -> Unit) {
     val vm: CardPreviewViewModel = viewModel(key = "local-card-preview")
     val categories by vm.categories.collectAsStateWithLifecycle()
     var chosen by remember { mutableStateOf<Int?>(null) }
-    var highlighted by remember { mutableStateOf<Int?>(null) }
+    val previewScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     var section by remember { mutableStateOf("@recommendations") }
     var batch by remember { mutableStateOf(false) }
     var selectedSections by remember { mutableStateOf(setOf("@recommendations")) }
     val layoutConfig by vm.config.collectAsStateWithLifecycle()
-    var presentation by remember(section) { mutableStateOf(vm.presentation(section, layoutConfig)) }
+    var presentation by remember(section, chosen) { mutableStateOf(vm.presentation(section, layoutConfig)) }
     val titles = stringArrayResource(R.array.card_local_sample_titles).toList()
     val description = stringResource(R.string.card_sample_synopsis)
     val samples = remember(titles, description) { localCardPreviewVideos(titles, description) }
     CompositionLocalProvider(LocalCardPreviewMode provides true) {
         val layout = chosen
         if (layout == null) {
-            CardLayoutPreview(samples, { 36 }, onDismiss, {}, { highlighted = it; chosen = it }, highlighted ?: vm.selected(section, layoutConfig))
+            CardLayoutPreview(samples, { 36 }, onDismiss, {}, { chosen = it }, vm.selected(section, layoutConfig), scroll = previewScroll)
         } else {
             val datasets = (listOf("@recommendations" to stringResource(R.string.home_recommend)) + categories.map { it.id.orEmpty() to it.name.orEmpty() }).distinctBy { it.first }
             CardPickerSheet(stringResource(R.string.card_select_data), { chosen = null }) {
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
-                        HomeCardCollection(layout, samples, { 36 }, {}, presentation = presentation)
+                        HomeCardCollection(layout, samples, { 36 }, {}, edgePadding = 0.dp, presentation = presentation)
                         SettingsSwitchRow(stringResource(R.string.card_show_title), presentation.title, { presentation = presentation.copy(title = it) })
                         SettingsSwitchRow(stringResource(R.string.card_show_year), presentation.year, { presentation = presentation.copy(year = it) })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,6 +112,47 @@ internal fun NavigationCardPreview(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.card_apply_home))
             }
             TextButton(onClick = { vm.apply("@navigation", -1); onDismiss() }) { Text(stringResource(R.string.card_restore_default)) }
+        }
+    }
+}
+
+@Composable
+internal fun CategoryStylePicker(onDismiss: () -> Unit) {
+    val names = stringArrayResource(R.array.category_styles)
+    val labels = stringArrayResource(R.array.category_samples)
+    val posters = stringArrayResource(R.array.card_local_sample_titles)
+    val current = CategoryPreferences.style
+    CardPickerSheet(stringResource(R.string.home_all_categories), onDismiss) {
+        Text(stringResource(R.string.category_style_hint), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium)
+        CompositionLocalProvider(LocalCardPreviewMode provides true) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(CategoryStyle.entries.toList()) { choice ->
+                    val selected = choice == current
+                    val apply = { CategoryPreferences.select(choice); onDismiss() }
+                    Surface(modifier = Modifier.fillMaxWidth().clickable(onClick = apply),
+                        shape = RoundedCornerShape(22.dp),
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(Modifier.padding(bottom = 12.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(names[choice.ordinal], Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                RadioButton(selected, onClick = apply)
+                            }
+                            if (choice != CategoryStyle.Auto && choice != CategoryStyle.Hidden) {
+                                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(labels.size) { index ->
+                                        val pictures = List(choice.pictureLimit) { posters[(index * 3 + it) % posters.size] }
+                                        CategoryTile(choice, labels[index], pictures, index, 108.dp, apply)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

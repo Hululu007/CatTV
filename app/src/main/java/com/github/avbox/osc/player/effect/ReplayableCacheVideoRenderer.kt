@@ -16,7 +16,32 @@ class ReplayableCacheVideoRenderer(
     builder: MediaCodecVideoRenderer.Builder,
     private val lateThresholdToDropDecoderInputUs: Long,
     private val videoCodecObserver: VideoCodecObserver?,
+    private val displayContext: Context,
 ) : MediaCodecVideoRenderer(builder) {
+
+    override fun getMediaCodecConfiguration(
+        codecInfo: androidx.media3.exoplayer.mediacodec.MediaCodecInfo,
+        format: androidx.media3.common.Format,
+        crypto: android.media.MediaCrypto?,
+        codecOperatingRate: Float,
+    ): MediaCodecAdapter.Configuration {
+        val config = super.getMediaCodecConfiguration(codecInfo, format, crypto, codecOperatingRate)
+        val mode = com.github.avbox.osc.player.state.PlaybackSettingsState.config.hdrMode
+        if (mode != 1 && android.os.Build.VERSION.SDK_INT >= 31 && !codecInfo.secure &&
+            format.sampleMimeType != "video/dolby-vision" && format.colorInfo?.colorTransfer in listOf(C.COLOR_TRANSFER_ST2084, C.COLOR_TRANSFER_HLG) &&
+            !config.mediaFormat.containsKey(android.media.MediaFormat.KEY_COLOR_TRANSFER_REQUEST)) {
+            val displays = displayContext.getSystemService(android.hardware.display.DisplayManager::class.java)
+            val types = runCatching { displays?.displays?.singleOrNull()?.hdrCapabilities?.supportedHdrTypes }.getOrNull()
+            val transfer = format.colorInfo?.colorTransfer
+            if (HdrOutput.requestSdr(transfer, types, mode) &&
+                format.codecs?.contains("dv", ignoreCase = true) != true &&
+                !androidx.media3.common.util.Util.isTv(displayContext)) {
+                config.mediaFormat.setInteger(android.media.MediaFormat.KEY_COLOR_TRANSFER_REQUEST, android.media.MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+                AppLog.i("echo-hdr: requested platform SDR mapping")
+            }
+        }
+        return config
+    }
 
     override fun createPlaybackVideoGraphWrapper(
         context: Context,

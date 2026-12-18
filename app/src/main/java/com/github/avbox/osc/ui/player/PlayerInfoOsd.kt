@@ -69,8 +69,16 @@ fun BoxScope.PlayerInfoOsd(state: PlayerUiState, actions: PlayerActions, maxWidt
     } else {
         contentLimit
     }
+    val clipboard = androidx.compose.ui.platform.LocalContext.current
     val tapModifier = if (visible) {
-        Modifier.pointerInput(Unit) { detectTapGestures(onTap = { actions.onInfoOsdClicked() }) }
+        Modifier.pointerInput(state) {
+            detectTapGestures(onTap = { actions.onInfoOsdClicked() }, onLongPress = {
+                val text = (state.infoOsdLeft + state.infoOsdRight + listOfNotNull(state.infoOsdFooter))
+                    .joinToString("\n") { it.first + "  " + it.second }
+                clipboard.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("CatTV", text))
+            })
+        }
     } else {
         Modifier
     }

@@ -71,6 +71,7 @@ class PlayerUiState {
         private set
     var videoRect: VideoRect by mutableStateOf(VideoRect(0, 0, 0, 0))
         private set
+    var badgeFilename by mutableStateOf("")
     var mediaBadgeFormats by mutableStateOf("")
 
     var videoQuality: String by mutableStateOf("")
@@ -603,6 +604,7 @@ class SubtitleSearchSheetState(
 
 class CastSheetState(
     val video: CastVideo,
+    val onReturnPosition: (Long) -> Unit = {},
     val onCastSuccess: () -> Unit,
 )
 

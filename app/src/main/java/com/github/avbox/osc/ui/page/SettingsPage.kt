@@ -87,14 +87,6 @@ data class SettingsState(
 )
 
 class SettingsViewModel : ViewModel() {
-    suspend fun transferBackup(resolver: ContentResolver, uri: Uri, restore: Boolean) {
-        if (restore) {
-            MobileBackup.restore { resolver.openInputStream(uri) }
-        } else {
-            MobileBackup.export { resolver.openOutputStream(uri, "wt") }
-        }
-    }
-
     private var cacheSizeText: String = ""
     private var cacheSizeRefreshedAt = 0L
 
@@ -176,28 +168,46 @@ fun SettingsPage(
     var aboutSheet by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
     var backupBusy by remember { mutableStateOf(false) }
-    fun transferBackup(uri: Uri, restore: Boolean) {
+    var preview by remember { mutableStateOf<MobileBackup.Preview?>(null) }
+    fun backupAction(block:suspend ()->String?) {
         if (backupBusy) return
         backupBusy = true
         updateScope.launch {
             try {
-                vm.transferBackup(context.contentResolver, uri, restore)
-                Toast.makeText(context, if (restore) R.string.backup_restored else R.string.backup_saved, Toast.LENGTH_LONG).show()
+                block()?.let { Toast.makeText(context,it,Toast.LENGTH_LONG).show() }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                AppLog.e("MobileBackup", error)
-                Toast.makeText(context, R.string.backup_failed, Toast.LENGTH_LONG).show()
+                val message=if(error.message=="请升级 CatTV 后再恢复") error.message else context.getString(R.string.backup_failed)
+                Toast.makeText(context,message,Toast.LENGTH_LONG).show()
             } finally {
                 backupBusy = false
             }
         }
     }
-    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-        it?.let { uri -> transferBackup(uri, false) }
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
+        it?.let { uri -> backupAction {
+            val n=MobileBackup.exportPortable { context.contentResolver.openOutputStream(uri,"wt") }
+            "通用备份已保存，跳过 $n 条不兼容或可能含凭据的记录"
+        } }
     }
     val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        it?.let { uri -> transferBackup(uri, true) }
+        it?.let { uri -> backupAction {
+            preview=MobileBackup.inspect { context.contentResolver.openInputStream(uri) }
+            null
+        } }
+    }
+    preview?.let { file ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest={preview=null},
+            title={androidx.compose.material3.Text("合并恢复")},
+            text={androidx.compose.material3.Text(file.summary)},
+            confirmButton={androidx.compose.material3.TextButton(onClick={
+                preview=null
+                backupAction { MobileBackup.restore(file);context.getString(R.string.backup_restored) }
+            }){androidx.compose.material3.Text("合并恢复")}},
+            dismissButton={androidx.compose.material3.TextButton(onClick={preview=null}){androidx.compose.material3.Text("取消")}}
+        )
     }
 
     var updateBusy by remember { mutableStateOf(false) }
@@ -221,7 +231,6 @@ fun SettingsPage(
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
                         title = stringResource(R.string.media_badges_title),
-                        iconRes = R.drawable.ic_settings_play,
                         onClick = { badgeSheet = true },
                     )
                 }
@@ -339,21 +348,31 @@ fun SettingsPage(
                 }
                 }
             }
-            8 -> SettingsGroup(title = "本地备份") {
+            8 -> {
+                CloudBackupSettings(backupBusy) { preview=it }
+                SettingsGroup(title = "本地备份") {
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
                         title = stringResource(R.string.backup_export),
-                        iconRes = R.drawable.ic_settings_api,
-                        onClick = { if (!backupBusy) exportBackup.launch("CatTV-backup.json") },
+                        subtitle = if(backupBusy) "正在处理…" else "通用备份 · 订阅、历史、进度、收藏和追剧",
+                        onClick = { if (!backupBusy) exportBackup.launch("CatTV-Android-"+java.text.SimpleDateFormat("yyyyMMdd-HHmmss",java.util.Locale.ROOT).format(java.util.Date())+".cattvbackup") },
                     )
                 }
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsRow(
                         title = stringResource(R.string.backup_import),
-                        iconRes = R.drawable.ic_settings_api,
-                        onClick = { if (!backupBusy) importBackup.launch(arrayOf("application/json", "text/plain")) },
+                        subtitle = "支持 .cattvbackup 和旧版 Android JSON",
+                        onClick = { if (!backupBusy) importBackup.launch(arrayOf("*/*")) },
                     )
                 }
+                SettingsCard(SettingsCardPosition.LAST) {
+                    SettingsRow(
+                        title = "恢复前安全副本",
+                        subtitle = "仅保留最近一次，按合并规则读取",
+                        onClick = { backupAction { preview=MobileBackup.safetyCopy();null } },
+                    )
+                }
+            }
             }
             9 -> SettingsGroup(title = null) {
                 SettingsCard(SettingsCardPosition.LAST) {
@@ -474,6 +493,9 @@ fun SettingsPage(
 
     pendingUpdate?.let { update ->
         val progress = updateProgress
+        var accelerated by remember(update) { mutableStateOf(true) }
+        var currentRoute by remember(update) { mutableStateOf(update.assetUrl) }
+        val downloadUrl = if (progress == null) CatTvUpdater.downloadUrls(update.assetUrl, accelerated).first() else currentRoute
         AVBoxAlertDialog(
             onDismissRequest = { pendingUpdate = null },
             dismissible = progress == null,
@@ -493,13 +515,19 @@ fun SettingsPage(
                         )
                         LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
                     }
+                    if (progress == null && CatTvUpdater.downloadUrls(update.assetUrl, true).size > 1) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("使用 gh-proxy.com 加速下载", Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked = accelerated, onCheckedChange = { accelerated = it })
+                        }
+                    }
                     Text(stringResource(R.string.settings_update_source), style = MaterialTheme.typography.labelLarge)
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(update.assetUrl, style = MaterialTheme.typography.bodySmall)
+                        Text(downloadUrl, style = MaterialTheme.typography.bodySmall)
                     }
                     TextButton(onClick = {
                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CatTV", update.assetUrl))
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CatTV", downloadUrl))
                         Toast.makeText(context, context.getString(R.string.settings_update_copied), Toast.LENGTH_SHORT).show()
                     }) { Text(stringResource(R.string.settings_update_copy_url)) }
                 }
@@ -520,7 +548,7 @@ fun SettingsPage(
                         updateProgress = 0
                         updateDownloadJob = updateScope.launch {
                             try {
-                                CatTvUpdater.downloadAndInstall(context, update) { updateProgress = it }
+                                CatTvUpdater.downloadAndInstall(context, update, accelerated, { currentRoute = it }) { updateProgress = it }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

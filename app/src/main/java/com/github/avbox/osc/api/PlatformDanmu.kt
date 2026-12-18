@@ -25,6 +25,8 @@ internal data class PlatformPage(val label: String, val url: String, val video: 
                     if (!path.matches(Regex("/x/(cover/[A-Za-z0-9]+|page)/[A-Za-z0-9]+[.]html"))) return null
                     PlatformPage("腾讯视频", "https://v.qq.com$path", path.substringAfterLast('/').removeSuffix(".html"))
                 }
+                "www.mgtv.com","m.mgtv.com" -> if(path.matches(Regex("/b/[0-9]+/[0-9]+[.]html")))
+                    PlatformPage("芒果TV","https://www.mgtv.com$path") else null
                 "www.iqiyi.com", "m.iqiyi.com" -> if (path.matches(Regex("/v_[A-Za-z0-9]+[.]html")))
                     PlatformPage("爱奇艺", "https://www.iqiyi.com$path") else null
                 "v.youku.com" -> if (path.matches(Regex("/v_show/id_[A-Za-z0-9=_-]+[.]html")))

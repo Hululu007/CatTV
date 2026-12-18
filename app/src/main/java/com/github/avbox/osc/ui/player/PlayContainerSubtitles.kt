@@ -240,6 +240,7 @@ internal class PlayContainerSubtitles(private val host: PlayContainer) {
     }
 
     private fun hideExoInternalSubtitle() {
+        if (exoInternalSubtitle) host.playerController.getSubtitleView().assLayer?.clear()
         exoInternalSubtitle = false
         exoCues.clear()
         if (host.playerController != null && host.playerController.getExoSubtitleView() != null) {
@@ -283,7 +284,23 @@ internal class PlayContainerSubtitles(private val host: PlayContainer) {
             }
             displayCues.add(builder.build())
         }
-        host.playerController.getExoSubtitleView().setCues(displayCues)
+        val base = host.playerController.getExoSubtitleView()
+        base.setCues(displayCues)
+        val layer = host.playerController.getSubtitleView().assLayer ?: return
+        layer.clear()
+        val player = host.kernelView?.mediaPlayer as? ExoPlayer ?: return
+        if (!PlaybackSettingsState.config.nativeAss) return
+        if (exoCues.size !in 1..16) return
+        val events = exoCues.map { tv.home.AssParser.event(it) ?: return }
+        val header = events.first().header
+        if (events.any { it.header !== header }) return
+        val now = player.currentPosition
+        events.forEach { if (it.origin < 0 || now !in it.origin until it.origin + it.duration) it.origin = now }
+        layer.setCompatibility(PlaybackSettingsState.config.assCompat)
+        layer.show(base, { player.currentPosition - now }, header,
+            events.mapIndexed { i, event -> "$i,${event.line}".toByteArray() }.toTypedArray(),
+            events.map { (now - it.origin).toInt() }.toIntArray(), events.map { it.duration }.toIntArray(),
+            scale, position / 100f, PlaybackSettingsState.config.subtitleTextStyle == 1, tv.home.Fonts.get())
     }
 
     private fun applyExoSubtitleStyle() {

@@ -26,6 +26,11 @@ data class PlaybackSettingsConfig(
     val anime4kEnabled: Boolean,
     val anime4kDeblur: Boolean,
     val subtitleTextStyle: Int,
+    val nativeAss: Boolean = true,
+    val persistentClock: Boolean = false,
+    val assCompat: Boolean = false,
+    val smartBuffer: Boolean = true,
+    val hdrMode: Int = 0,
     val autoExitPip: Boolean = false,
     val backgroundPlayback: Boolean = false,
     val shortDramaMode: Boolean = false,
@@ -46,6 +51,11 @@ object PlaybackSettingsState {
         exoDecode = KV.get(KVKeys.EXO_DECODE, "硬解码"), // i18n: keep
         anime4kTier = Anime4kTier.byName(KV.get(KVKeys.ANIME4K_TIER, Anime4kTier.default.name)).name,
         kernelPrewarm = KV.get(KVKeys.KERNEL_PREWARM, KVKeys.KERNEL_PREWARM_DEFAULT),
+        nativeAss = KV.get(KVKeys.NATIVE_ASS, true),
+        persistentClock = KV.get("player.clock.persistent", false),
+        assCompat = KV.get("player.ass.compat", false),
+        smartBuffer = KV.get(KVKeys.SMART_BUFFER, true),
+        hdrMode = KV.get(KVKeys.HDR_MODE, 0),
         playTunnel = KV.get(KVKeys.PLAY_TUNNEL, false),
         preferAac = KV.get(KVKeys.PLAY_PREFER_AAC, false),
         autoSwitchLine = KV.get(KVKeys.AUTO_SWITCH_LINE, KVKeys.AUTO_SWITCH_LINE_DEFAULT),
@@ -140,6 +150,41 @@ object PlaybackSettingsState {
         set(value) {
             KV.put(KVKeys.KERNEL_PREWARM, value)
             current = current.copy(kernelPrewarm = value)
+        }
+
+    var persistentClock: Boolean
+        get() = current.persistentClock
+        set(value) {
+            KV.put("player.clock.persistent", value)
+            current = current.copy(persistentClock = value)
+        }
+
+    var assCompat: Boolean
+        get() = current.assCompat
+        set(value) {
+            KV.put("player.ass.compat",value)
+            current = current.copy(assCompat = value)
+        }
+
+    var nativeAss: Boolean
+        get() = current.nativeAss
+        set(value) {
+            KV.put(KVKeys.NATIVE_ASS, value)
+            current = current.copy(nativeAss = value)
+        }
+
+    var smartBuffer: Boolean
+        get() = current.smartBuffer
+        set(value) {
+            KV.put(KVKeys.SMART_BUFFER, value)
+            current = current.copy(smartBuffer = value)
+        }
+
+    var hdrMode: Int
+        get() = current.hdrMode
+        set(value) {
+            KV.put(KVKeys.HDR_MODE, value)
+            current = current.copy(hdrMode = value)
         }
 
     var playTunnel: Boolean

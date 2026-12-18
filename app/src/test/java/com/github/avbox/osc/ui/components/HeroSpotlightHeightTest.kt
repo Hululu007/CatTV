@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HeroSpotlightHeightTest {
+    @org.junit.Test fun ratingWindowWrapsAndDoesNotDuplicateRequests() {
+        check(heroRatingWindow(0, 0).isEmpty())
+        check(heroRatingWindow(100, 1) == listOf(0))
+        check(heroRatingWindow(101, 2) == listOf(1, 0))
+        check(heroRatingWindow(100, 5) == listOf(0, 1, 4, 2, 3))
+        check(heroRatingWindow(104, 5) == listOf(4, 0, 3, 1, 2))
+    }
+
 
     @Test
     fun pinnedPosterFadesByHalfHeight() {

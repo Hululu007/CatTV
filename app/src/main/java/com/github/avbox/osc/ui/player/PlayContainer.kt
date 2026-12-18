@@ -139,6 +139,7 @@ class PlayContainer(
     internal fun updateSkipMarkers(markers: List<Pair<Float, Float>>) { playerController.getUiState().updateSkipMarkers(markers) }
 
     internal fun setPictureInPictureMode(enabled: Boolean) {
+        kernelView?.onWindowModeChanged()
         val controller = playerController as? VideoPlayerController ?: return
         controller.controllerView().visibility = if (enabled) View.INVISIBLE else View.VISIBLE
     }
@@ -360,7 +361,7 @@ class PlayContainer(
         scope.launch {
             val video = CastVideo(castUrl, title, headers, castPosition())
             val uiState = playerController.getUiState()
-            uiState.openCastSheet(CastSheetState(video) {
+            uiState.openCastSheet(CastSheetState(video, onReturnPosition = { ms -> kernelView?.seekTo(ms) }) {
                 kernelView?.pause()
             })
         }

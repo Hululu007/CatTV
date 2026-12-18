@@ -71,6 +71,7 @@ class EngineSurfaceRenderView @JvmOverloads constructor(
 
     override fun release() {
         released = true
+        holder.removeCallback(this)
         mediaPlayer?.detachVideoSurface()
         mediaPlayer = null
     }
@@ -87,6 +88,10 @@ class EngineSurfaceRenderView @JvmOverloads constructor(
             videoRotationDegree,
         )
         setMeasuredDimension(measured[0], measured[1])
+    }
+
+    fun recoverWindowOutput() {
+        if (!released && isAttachedToWindow && holder.surface?.isValid == true) mediaPlayer?.setDisplay(holder)
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {

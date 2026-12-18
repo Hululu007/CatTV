@@ -7,6 +7,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.unit.IntSize
+import com.github.avbox.osc.bean.Movie
+import com.github.avbox.osc.api.TmdbPoster
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.ceil
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -115,6 +122,47 @@ internal fun posterFirstChar(name: String?): String {
     return text.take(if (text[0].isHighSurrogate()) 2 else 1)
 }
 
+internal fun cardPosterSize(widthPx: Int, backdrop: Boolean): PosterSize = when {
+    backdrop -> if (widthPx > 1280) PosterSize.FULL else PosterSize.WIDE
+    widthPx > 780 -> PosterSize.FULL
+    widthPx > 220 -> PosterSize.LARGE
+    else -> PosterSize.THUMB
+}
+
+@Composable
+internal fun CardArtwork(movie: Movie.Video, zoom: Float = 1f) {
+    if (LocalCardPreviewMode.current) {
+        LocalCardPreviewArtwork(movie.name, Modifier.fillMaxSize())
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = ceil(constraints.maxWidth * zoom).toInt()
+        val height = ceil(constraints.maxHeight * zoom).toInt()
+        val wide = width > height && width > 342
+        val name = movie.name
+        val year = movie.year
+        val alt = movie.en
+        val source = movie.sourceKey
+        val lookup = LocalTmdbPosterLookup.current
+        val poster = if (source != TMDB_SOURCE_KEY) lookup(name,year,alt) else null
+        val backdrop = androidx.compose.runtime.key(name, year, alt, source, wide, poster) {
+            produceState<String?>(null) {
+                if (wide && !name.isNullOrBlank() && source != TMDB_SOURCE_KEY) {
+                    value = withContext(Dispatchers.IO) {
+                        TmdbPoster.cachedBackdrops(name,year,alt)?.firstOrNull { it.startsWith("/") }
+                    }
+                }
+            }.value
+        }
+        val tier = cardPosterSize(width, backdrop != null)
+        val primary = (backdrop ?: poster)?.takeIf { it.isNotBlank() }?.let { tmdbUrlOf(it,tier) }
+        val backup = poster?.takeIf { it.isNotBlank() && (backdrop != null || tier == PosterSize.FULL) }
+            ?.let { tmdbUrlOf(it,PosterSize.LARGE) }
+        VodPoster(name, movie.pic, Modifier.fillMaxSize(), size=tier, resolveTmdb=false,
+            preferredUrl=primary, backupUrl=backup, cardPixels=IntSize(width,height))
+    }
+}
+
 @Composable
 internal fun VodPoster(
     name: String?,
@@ -131,6 +179,10 @@ internal fun VodPoster(
     preferredUrl: String? = null,
     tabletHero: Boolean = false,
     imageAlignment: Alignment = Alignment.Center,
+    visibleHero: Boolean = false,
+    cardPixels: IntSize? = null,
+    backupUrl: String? = null,
+    onFailure: (() -> Unit)? = null,
     onImage: ((Image) -> Unit)? = null,
 ) {
     if (LocalCardPreviewMode.current) {
@@ -144,17 +196,32 @@ internal fun VodPoster(
     } else {
         null
     }
-    val siteUrl = if (preferLarge) VodImages.largePosterUrl(pic) else pic
-    var showFallback by remember(pic) { mutableStateOf(false) }
-    var posterUrl by remember(pic, siteUrl, tmdbUrl) {
-        mutableStateOf(tmdbUrl ?: siteUrl)
+    val siteUrl = remember(pic, preferLarge, cardPixels) {
+        if (cardPixels != null && preferLarge) VodImages.cardPosterUrl(pic, cardPixels.width)
+        else if (preferLarge) VodImages.largePosterUrl(pic) else VodImages.thumbnailUrl(pic)
+    }
+    var needsCover by remember(pic, name, year, tmdbUrl) { mutableStateOf(false) }
+    var extra by remember(pic, name, year, tmdbUrl) { mutableStateOf<String?>(null) }
+    if (visibleHero && needsCover && extra == null && tmdbUrl == null && year in 1888..2100 &&
+        !name.isNullOrBlank() && name.length <= 60 && name.none { it in "/\\\\?#@=" } &&
+        pic?.startsWith("https://") == true && !pic.contains('?') && !pic.contains('@')) {
+        androidx.compose.runtime.LaunchedEffect(name, year, pic) {
+            kotlinx.coroutines.delay(250)
+            val hit = com.github.avbox.osc.api.DoubanSuggestion("hero-$year-$name", name, pic, year = year)
+            extra = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { VodImages.largePosterUrl(heroCovers.cover(hit)) }?.takeUnless { it == siteUrl || it == pic }
+        }
+    }
+    var showFallback by remember(pic, siteUrl, tmdbUrl, extra) { mutableStateOf(false) }
+    var posterUrl by remember(pic, siteUrl, tmdbUrl, extra) {
+        mutableStateOf(extra ?: tmdbUrl ?: siteUrl)
     }
     var highResolutionReady by remember(posterUrl) { mutableStateOf(false) }
     val context = LocalPlatformContext.current
-    val request = remember(context, posterUrl, preferLarge, fadeImage) {
+    val request = remember(context, posterUrl, preferLarge, fadeImage, cardPixels) {
         ImageRequest.Builder(context)
             .data(posterUrl)
             .apply {
+                if (cardPixels != null) size(cardPixels.width.coerceAtLeast(1), cardPixels.height.coerceAtLeast(1))
                 if (preferLarge && fadeImage) crossfade(true) else transitionFactory(Transition.Factory.NONE)
             }
             .build()
@@ -165,7 +232,7 @@ internal fun VodPoster(
             .transitionFactory(Transition.Factory.NONE)
             .build()
     }
-    val baseUnderlay = preferLarge && !pic.isNullOrEmpty() && posterUrl != pic && !showFallback && !highResolutionReady
+    val baseUnderlay = cardPixels == null && preferLarge && !pic.isNullOrEmpty() && posterUrl != pic && !showFallback && !highResolutionReady
 
     val scale = if (tabletHero) TabletHeroScale else ContentScale.Crop
     val alignment = if (tabletHero) androidx.compose.ui.BiasAlignment(0f, -.55f) else imageAlignment
@@ -189,15 +256,18 @@ internal fun VodPoster(
             onState = { state ->
                 if (state is AsyncImagePainter.State.Error) {
                     val fallback = when {
-                        tmdbUrl != null && posterUrl == tmdbUrl -> siteUrl
+                        posterUrl == tmdbUrl && backupUrl != null && backupUrl != tmdbUrl -> backupUrl
+                        backupUrl != null && posterUrl == backupUrl && siteUrl != backupUrl -> siteUrl
+                        tmdbUrl != null && posterUrl == tmdbUrl && siteUrl != tmdbUrl -> siteUrl
                         posterUrl != pic -> pic
                         else -> null
                     }
-                    if (fallback != null && fallback != posterUrl) posterUrl = fallback else showFallback = true
+                    if (fallback != null && fallback != posterUrl) posterUrl = fallback else { showFallback = true; needsCover = true; onFailure?.invoke() }
                 } else {
                     showFallback = false
                     if (state is AsyncImagePainter.State.Success) {
                         highResolutionReady = true
+                        if (state.result.image.width in 1..499) needsCover = true
                         onImage?.invoke(state.result.image)
                     }
                 }
@@ -211,6 +281,8 @@ internal fun VodPoster(
         ))
     }
 }
+
+private val heroCovers by lazy { com.github.avbox.osc.api.DoubanPublicRatings() }
 
 internal val TabletHeroScale = ContentScale.Crop
 

@@ -36,8 +36,10 @@ internal fun ReferenceCardCarousel(videos: List<Movie.Video>, sideInfo: Boolean,
     LaunchedEffect(pager.settledPage, videos) { videos.getOrNull(pager.settledPage)?.let(onActiveVideo) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = ((maxWidth - edgePadding * 2 - 22.dp) * LocalCardPresentation.current.scale).coerceIn(120.dp, maxWidth - edgePadding * 2)
-        HorizontalPager(pager, pageSize = PageSize.Fixed(cardWidth), flingBehavior = PagerDefaults.flingBehavior(pager, pagerSnapDistance = PagerSnapDistance.atMost(1)), contentPadding = PaddingValues(horizontal = edgePadding), pageSpacing = 14.dp, beyondViewportPageCount = 0) { page ->
+        val available = (maxWidth - edgePadding * 2).coerceAtLeast(1.dp)
+        val cardWidth = if (sideInfo) minOf(available, 260.dp * LocalCardPresentation.current.scale)
+        else ((available - 22.dp) * LocalCardPresentation.current.scale).coerceIn(minOf(180.dp, available), available)
+        HorizontalPager(pager, pageSize = PageSize.Fixed(cardWidth), flingBehavior = PagerDefaults.flingBehavior(pager, pagerSnapDistance = PagerSnapDistance.atMost(1)), contentPadding = PaddingValues(horizontal = edgePadding), pageSpacing = if (sideInfo) 10.dp else 14.dp, beyondViewportPageCount = 0) { page ->
             val video = videos.getOrNull(page) ?: return@HorizontalPager
             val transform = Modifier.graphicsLayer {
                 val distance = abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
@@ -55,19 +57,28 @@ internal fun ReferenceCardCarousel(videos: List<Movie.Video>, sideInfo: Boolean,
                     .replace(Regex("<[^>]*>"), "").trim()
                 val year = video.year.takeIf { it > 0 }?.toString() ?: detail?.releaseDate?.take(4).orEmpty()
                 PressableCard(onClick = { onClick(video) }, onLongClick = { onLongClick(video) }, modifier = transform.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().height(96.dp * LocalCardPresentation.current.scale), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.width(64.dp * LocalCardPresentation.current.scale).fillMaxHeight().clip(RoundedCornerShape(16.dp))) {
-                            VodPoster(video.name, video.pic, year = video.year, sourceKey = video.sourceKey, tmdbCacheOnly = true, altName = video.en)
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.width(52.dp * LocalCardPresentation.current.scale).aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp))) {
+                            CardArtwork(video)
                         }
-                        Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (LocalCardPresentation.current.title) Text(video.name.orEmpty(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (LocalCardPresentation.current.year && year.isNotBlank()) Text(year, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            synopsis.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                        Column(Modifier.weight(1f).padding(end = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val prefs = LocalCardPresentation.current
+                            if (prefs.title || prefs.year && year.isNotBlank()) Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (prefs.title) Text(video.name.orEmpty(), Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (prefs.year && year.isNotBlank()) Text(year, style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            synopsis.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                 }
             } else {
-                VodCard(video, { onClick(video) }, { onLongClick(video) }, transform.fillMaxWidth(), VodCardStyle.Wide)
+                LibraryCard(video, 2, transform.fillMaxWidth(), { onClick(video) }, { onLongClick(video) })
             }
         }
         }

@@ -141,7 +141,7 @@ class EngineTextureRenderView(
     override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
         val existing = texture
         if (existing != null) {
-            setSurfaceTexture(existing)
+            if (existing !== surfaceTexture) setSurfaceTexture(existing)
             refreshSurface()
             return
         }
@@ -163,5 +163,16 @@ class EngineTextureRenderView(
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = false
 
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        if (surface === texture && retiredSurface != null) releaseRetiredSurface()
+    }
+
+    fun recoverWindowOutput() {
+        if (!isAttachedToWindow || !isAvailable || texture == null) return
+        if (surface?.isValid != true) refreshSurface()
+        else {
+            applyOutputBufferSize()
+            notifySurfaceReady()
+        }
+    }
 }

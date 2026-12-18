@@ -79,7 +79,34 @@ internal fun DetailContent(
         vm.seasonHintFor(info.name, currentFlag), episodeNumbers, info.reverseSort,
     )
     PrefetchEpisodeThumbnails(episodeMeta, playIndex)
-    val recommended by vm.recommendations.collectAsState()
+    val doubanHits by vm.recommendations.collectAsState()
+    val metadata by vm.tmdbDetail.collectAsState()
+    val related by androidx.compose.runtime.key(info.id, info.name, info.year, metadata) {
+        androidx.compose.runtime.produceState(metadata?.suggestions.orEmpty()) {
+            if (value.isNotEmpty()) return@produceState
+            val repo = com.github.avbox.osc.api.TmdbPoster
+            if (metadata == null) kotlinx.coroutines.delay(1500)
+            val match = if (metadata == null) repo.matchedTitle(info.name.orEmpty(), info.year) else null
+            val type = metadata?.mediaType ?: match?.mediaType ?: return@produceState
+            val id = metadata?.tmdbId ?: match?.id ?: return@produceState
+            if (id > 0) value = repo.recommendations(type,id)
+        }
+    }
+    val alternate=remember(related) {
+        related.take(12).map { hit ->
+            com.github.avbox.osc.api.DoubanSuggestion("tmdb-${hit.id}",hit.title,
+                com.github.avbox.osc.util.TmdbImages.imageUrl(hit.posterPath,false), year = hit.year)
+        }
+    }
+    val recommended=alternate.ifEmpty { doubanHits }
+    androidx.compose.runtime.LaunchedEffect(recommended) {
+        val context=activity.applicationContext
+        val loader=coil3.SingletonImageLoader.get(context)
+        val work=recommended.take(4).map { hit ->
+            loader.enqueue(coil3.request.ImageRequest.Builder(context).data(hit.posterPath).size(360,540).build())
+        }
+        try { kotlinx.coroutines.awaitCancellation() } finally { work.forEach { it.dispose() } }
+    }
     val collected by vm.collected.collectAsState()
     val followRecord by vm.follow.collectAsState()
     val description = remember(info.des) { removeHtmlTag(info.des) }
@@ -94,9 +121,6 @@ internal fun DetailContent(
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides foreground) {
     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = foreground, onSurfaceVariant = foreground, onBackground = foreground, onSecondaryContainer = foreground, onPrimaryContainer = foreground)) {
     val sidePanel = adaptive().split && inlinePlayback
-    val tablet = adaptive().tablet
-    val showEpisodes = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-    val showMore = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().then(if (sidePanel) Modifier.statusBarsPadding() else Modifier),
@@ -159,7 +183,7 @@ internal fun DetailContent(
                 collected = collected,
                 followed = followRecord != null,
                 onPosterPic = { url ->
-                    episodeCover = url.takeIf { it.isNotBlank() } ?: info.pic
+                    if (episodeCover.isNullOrBlank() && url.isNotBlank()) episodeCover = url
                     onPosterPic(url)
                 },
                 onSeed = onSeed,
@@ -176,24 +200,14 @@ internal fun DetailContent(
         }
 
         if (episodes.isNotEmpty()) {
-            if (tablet) item(key = "toggle_episodes") {
-                androidx.compose.material3.TextButton(onClick = { showEpisodes.value = !showEpisodes.value }) {
-                    Text(if (showEpisodes.value) "收起选集与线路  ⌃" else "展开选集与线路  ⌄")
-                }
-            }
-            if (!tablet || showEpisodes.value) item(key = "episodes") {
+            item(key = "episodes") {
                 EpisodeRow(vm, info, episodes, playIndex, currentFlag, episodeNumbers, episodeMeta, episodeCover) {
                     DetailSelectionControls(activity, vm, displaySourceName, flags.map { it.name.orEmpty() }, currentFlag.orEmpty())
                 }
             }
         }
 
-        if (tablet) item(key = "toggle_more") {
-            androidx.compose.material3.TextButton(onClick = { showMore.value = !showMore.value }) {
-                Text(if (showMore.value) "收起演职员  ⌃" else "展开演职员  ⌄")
-            }
-        }
-        if (!tablet || showMore.value) item(key = "tmdb_info") {
+        item(key = "tmdb_info") {
             TmdbCastSection(vm, info.name, info.en, info.year, info.actor)
         }
 
@@ -201,12 +215,28 @@ internal fun DetailContent(
             Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
                 Text(stringResource(R.string.detail_recommendations), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(recommended, key = { _, hit -> "${hit.mediaType}:${hit.id}" }, contentType = { _, _ -> "recommendation" }) { _, hit ->
+                    itemsIndexed(recommended, key = { _, hit -> hit.id }, contentType = { _, _ -> "recommendation" }) { _, hit ->
                         com.github.avbox.osc.ui.components.PressableCard(onClick = {
                             activity.startActivity(android.content.Intent(activity, SearchActivity::class.java).putExtra("title", hit.title))
                         }, modifier = Modifier.width(120.dp)) {
                             Column {
-                                com.github.avbox.osc.ui.components.VodPoster(name = hit.title, pic = com.github.avbox.osc.util.TmdbImages.imageUrl(hit.posterPath, false), resolveTmdb = false,
+                                val source = info.sourceKey?.takeIf { it.isNotBlank() } ?: vm.firstsourceKey
+                                var step by remember(source,hit) { mutableStateOf(0) }
+                                var cover by remember(source,hit) { mutableStateOf<String?>(null) }
+                                androidx.compose.runtime.LaunchedEffect(source, hit, step) {
+                                    if (step == 1) {
+                                        cover = vm.siteCover(source, hit)
+                                        if (cover == null) step = 2
+                                    } else if (step == 2) cover = vm.recommendationCover(hit)
+                                }
+                                val shown = cover
+                                com.github.avbox.osc.ui.components.VodPoster(
+                                    name = hit.title, pic = shown ?: hit.backup ?: hit.posterPath,
+                                    preferredUrl = shown ?: hit.posterPath.takeIf { hit.backup != null },
+                                    resolveTmdb = false, onFailure = {
+                                        if (step == 0) step = 1
+                                        else if (step == 1 && shown != null) step = 2
+                                    },
                                     modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)))
                                 Text(hit.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 6.dp))
                             }

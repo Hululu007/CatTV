@@ -27,6 +27,14 @@ object Http {
         return executeWithRetry(HttpRequest(url).apply(init).build(), client())
     }
 
+    suspend fun badgeBytes(url:String):ByteArray =
+        executeChecked(HttpRequest(url).build(),client(),retry=false) { response ->
+            require(response.isSuccessful && response.request.url.isHttps)
+            val source = response.body.source()
+            require(!source.request(2_000_001))
+            source.readByteArray().also { require(it.isNotEmpty()) }
+        }
+
     suspend fun getLimitedUtf8(url: String, maxBytes: Long, refresh: Boolean = false): String {
         val request = HttpRequest(url).build()
         val checked = if (refresh) request.newBuilder().header("Cache-Control", "no-cache").build() else request

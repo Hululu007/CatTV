@@ -1,6 +1,7 @@
 package com.github.avbox.osc.bean
 
 class DanmuSearchResult(name: String?, url: String?, isBuiltIn: Boolean) {
+    internal var localQuery: String? = null
     private val rawName: String? = name
     private val rawUrl: String? = url
     private val builtIn: Boolean = isBuiltIn

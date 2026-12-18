@@ -57,8 +57,10 @@ class ExoPlayer(context: Context) : KernelPlayer(), PictureEffectHost {
     private var pendingSpeed: Float? = null
 
     override fun initPlayer() {
+        if (engine != null) return
         val config = PlayerEngineConfig(
             bufferTimes = bufferTimes(),
+            adaptiveBuffering = KV.get(KVKeys.SMART_BUFFER, true),
             tunnelingRequested = KV.get(KVKeys.PLAY_TUNNEL, false),
             surfaceRender = KV.get(KVKeys.PLAY_RENDER, 1) == 1,
             preferAac = KV.get(KVKeys.PLAY_PREFER_AAC, false),
@@ -331,6 +333,10 @@ class ExoPlayer(context: Context) : KernelPlayer(), PictureEffectHost {
 
     fun droppedFrames(): Long = engine?.droppedFrames ?: 0L
 
+    fun decoderDropPercent(): Float? = engine?.decoderDropPercent()
+
+    fun prepareToFrameMs(): Long = engine?.firstFrameMs ?: -1L
+
     fun rebufferCount(): Int = engine?.rebufferCount ?: 0
 
     internal fun compatibleDecoder(software: Boolean): String? {
@@ -351,6 +357,7 @@ class ExoPlayer(context: Context) : KernelPlayer(), PictureEffectHost {
             }?.name
     }
 
+    fun baseDovi(): Boolean = engine?.baseDovi == true
     fun convertedDovi(): Boolean = engine?.convertedDovi == true
 
     fun videoDecoderName(): String = engine?.videoDecoderName ?: ""
@@ -372,6 +379,9 @@ class ExoPlayer(context: Context) : KernelPlayer(), PictureEffectHost {
     fun setFrameRateTracking(enabled: Boolean) {
         engine?.setFrameRateTracking(enabled)
     }
+
+    fun badgeTokens() = engine?.badgeTokens().orEmpty()
+    fun badgeFilename() = engine?.badgeFilename().orEmpty()
 
     val selectedVideoFormat: Format?
         get() = engine?.getSelectedVideoFormat()

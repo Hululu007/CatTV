@@ -24,6 +24,7 @@ internal class DoubanRatingResolver(
     private val fetchScore: suspend (String) -> Double?,
     private val cachedScore: (DoubanRatingQuery) -> Double? = { null },
     private val publicScore: suspend (DoubanRatingQuery) -> Double? = { null },
+    private val matchedSubject: (String) -> Unit = {},
 ) {
     suspend fun resolve(query: DoubanRatingQuery): Double? {
         if (query.binding != null) {
@@ -41,9 +42,10 @@ internal class DoubanRatingResolver(
             val result = try {
                 withTimeoutOrNull(6500) {
                     val candidate = selectCandidate(query, search(source, query.title)) ?: return@withTimeoutOrNull null
-                    DoubanRatings.sourceScore(candidate, true)?.let { return@withTimeoutOrNull it }
                     val subjectId = DoubanRatings.parseBinding(candidate.doubanId.orEmpty())
                         ?: DoubanRatings.parseBinding(candidate.id.orEmpty())
+                    subjectId?.let(matchedSubject)
+                    DoubanRatings.sourceScore(candidate, true)?.let { return@withTimeoutOrNull it }
                     if (subjectId != null) fetchScore(subjectId).validRating()?.let { return@withTimeoutOrNull it }
                     val candidateId = candidate.id ?: return@withTimeoutOrNull null
                     val full = detail(source, candidateId)

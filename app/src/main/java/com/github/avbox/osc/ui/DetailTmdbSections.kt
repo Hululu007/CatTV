@@ -51,7 +51,7 @@ import com.github.avbox.osc.util.TmdbImages
 
 private val CastAvatarSize = 80.dp
 
-private val CastItemWidth = 92.dp
+private val CastItemWidth = 104.dp
 
 private val CastSheetAvatarSize = 96.dp
 
@@ -148,12 +148,10 @@ private fun TmdbCastBlock(vm: DetailViewModel, cast: List<TmdbCastMember>) {
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         ) {
-            SectionTitleIcon(painterResource(R.drawable.ic_detail_actors))
             Text(
                 text = stringResource(R.string.detail_cast),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 8.dp),
             )
         }
         LazyRow(
@@ -193,7 +191,7 @@ private fun TmdbCastItem(member: TmdbCastMember, onClick: () -> Unit) {
         )
         Text(
             text = member.name,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -201,6 +199,13 @@ private fun TmdbCastItem(member: TmdbCastMember, onClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp),
+        )
+        if(member.character.isNotBlank()) Text(
+            text = "饰演 ${member.character.trim()}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha=.72f),
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top=4.dp),
         )
     }
 }

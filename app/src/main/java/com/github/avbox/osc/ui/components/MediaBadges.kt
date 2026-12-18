@@ -35,6 +35,14 @@ internal data class MediaBadgeRule(
     val pattern: BadgePattern,
     val image: String? = null,
     val group: String = label,
+    val id: String = label,
+    val aliases: List<String> = emptyList(),
+    val ids: List<String> = emptyList(),
+    val networks: List<String> = emptyList(),
+    val movies: List<String> = emptyList(),
+    val groupName:String="",
+    val enabledByDefault:Boolean=true,
+    val alternateLogo:String?=null,
 )
 
 internal fun hiddenMediaBadgeGroup(group: String): Boolean = group.startsWith("jp-") || group in setOf("release-group", "cn-brand", "us-brand")
@@ -42,7 +50,7 @@ internal fun hiddenMediaBadgeGroup(group: String): Boolean = group.startsWith("j
 internal object MediaBadges {
     data class Display(val enabled: Boolean, val player: Boolean, val followControls: Boolean, val cards: Boolean, val hidePartial: Boolean = true)
 
-    var display by mutableStateOf(readDisplay())
+    var display by mutableStateOf(if(KV.initialized) readDisplay() else Display(true,true,true,true))
         private set
     private data class Library(val urls: List<String>, val selected: String)
 
@@ -56,13 +64,10 @@ internal object MediaBadges {
 
     var revision by mutableStateOf(0)
         private set
-    private var imported = if (packUrl.isEmpty()) emptyList() else runCatching {
-        parsePack(readPack(packUrl))
-    }.getOrDefault(emptyList())
-
+    private var imported = emptyList<MediaBadgeRule>()
     private fun packKey(url: String) = KVKeys.MEDIA_BADGES + "_saved:" + url
 
-    private fun readPack(url: String): String = KV.get<String>(packKey(url))
+    internal fun readPack(url: String): String = if(url.isEmpty()) "" else KV.get<String>(packKey(url))
         ?: KV.get(legacyPackKey, "").takeIf { url == KV.get(legacyUrlKey, "") }
         ?: ""
 
@@ -137,14 +142,14 @@ internal object MediaBadges {
         if (old == readPack(key)) return false
         if (key == packUrl) {
             imported = rules
-            revision++
         }
+        revision++
         return true
     }
 
     private suspend fun downloadPack(key: String, refresh: Boolean = false): List<MediaBadgeRule> {
-        val json = Http.getLimitedUtf8(key, 2_000_000, refresh)
-        val rules = withContext(Dispatchers.Default) { parsePack(json) }
+        val json = BadgeShelf.index(key, refresh)
+        val rules = withContext(Dispatchers.Default) { MediaBadgePackParser.parse(json,key) }
         require(rules.isNotEmpty())
         if (refresh) require(key in packUrls)
         if (!refresh || readPack(key) != json) check(KV.put(packKey(key), json))
@@ -154,7 +159,7 @@ internal object MediaBadges {
     suspend fun selectPack(url: String) {
         if (url == packUrl) return
         val rules = if (url.isEmpty()) emptyList() else withContext(Dispatchers.Default) {
-            parsePack(readPack(url)).also { require(it.isNotEmpty()) }
+            MediaBadgePackParser.parse(readPack(url),url).also { require(it.isNotEmpty()) }
         }
         if (url.isEmpty() || url in packUrls) saveLibrary(library.copy(selected = url), rules)
     }
@@ -177,88 +182,14 @@ internal object MediaBadges {
     private val referenceBuiltIn by lazy {
         val context = com.github.avbox.osc.util.AppContextHolder.context()
         if (context == null) emptyList() else runCatching {
-            context.assets.open("media_badges_reference.json").bufferedReader().use { parsePack(it.readText()) }
+            context.assets.open("media_badges_reference.json").bufferedReader().use { MediaBadgePackParser.parse(it.readText(),includeDisabled=true) }
         }.getOrElse {
             com.github.avbox.osc.util.AppLog.e("MediaBadges", it)
             emptyList()
         }
     }
 
-    fun groups(): List<Pair<String, List<MediaBadgeRule>>> {
-        val rules = imported.ifEmpty { referenceBuiltIn.ifEmpty { builtIn } }
-        val raw = if (packUrl.isEmpty()) com.github.avbox.osc.util.AppContextHolder.context()
-            ?.assets?.open("media_badges_reference.json")?.bufferedReader()?.use { it.readText() }.orEmpty() else readPack(packUrl)
-        val names = runCatching {
-            val groups = JSONObject(raw).optJSONArray("groups") ?: JSONArray()
-            (0 until groups.length()).mapNotNull { index -> groups.optJSONObject(index)?.let {
-                it.optString("id") to it.optString("name")
-            } }.toMap()
-        }.getOrDefault(emptyMap())
-        return rules.groupBy { it.group }.map { (id, items) -> (names[id]?.takeIf { it.isNotBlank() } ?: id) to items }
-    }
-
-    fun match(value: String): List<MediaBadgeRule> =
-        imported.ifEmpty { referenceBuiltIn.ifEmpty { builtIn } }.asSequence().filter { it.pattern.matcher(value.take(4096)).find() }
-            .distinctBy { it.group }.take(24).toList()
-}
-
-@Composable
-internal fun MediaBadgeRow(value: String, modifier: Modifier = Modifier, preview: Boolean = false, onVideo: Boolean = false) {
-    if (!preview && !MediaBadges.display.enabled) return
-    val revision = MediaBadges.revision
-    val badgeInput = value
-    val badges by produceState<List<MediaBadgeRule>>(emptyList(), value, revision) {
-        this.value = withContext(Dispatchers.Default) { MediaBadges.match(badgeInput) }
-    }
-    MediaBadgeItems(badges, modifier, preview, onVideo)
-}
-
-@Composable
-internal fun MediaBadgeItems(badges: List<MediaBadgeRule>, modifier: Modifier = Modifier, preview: Boolean = false, onVideo: Boolean = false) {
-    val visibleBadges = if (!onVideo && MediaBadges.display.hidePartial) badges.filterNot { hiddenMediaBadgeGroup(it.group) } else badges
-    if (visibleBadges.isEmpty()) return
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (badge in visibleBadges) {
-            val context = LocalContext.current
-            val image = badge.image
-            if (image != null) {
-                var failed by remember(image) { mutableStateOf(false) }
-                if (!failed) {
-                    val request = remember(context, image) {
-                        ImageRequest.Builder(context).data(image).apply {
-                            if (image.substringBefore('?').endsWith(".svg", ignoreCase = true)) {
-                                decoderFactory(SvgDecoder.Factory())
-                            }
-                        }.build()
-                    }
-                    AsyncImage(
-                        model = request,
-                        contentDescription = badge.label,
-                        modifier = Modifier.height(22.dp).widthIn(min = 22.dp, max = 84.dp)
-                            .then(if (preview) Modifier.background(androidx.compose.ui.graphics.Color(0xFF292929), RoundedCornerShape(3.dp)) else Modifier),
-                        onError = { failed = true },
-                    )
-                    continue
-                }
-            }
-            val accent = when (badge.label.uppercase()) {
-                "8K", "4K" -> androidx.compose.ui.graphics.Color(0xFFFFD27D)
-                "DOLBY VISION", "ATMOS", "DOLBY DIGITAL PLUS" -> androidx.compose.ui.graphics.Color(0xFFE0B5FF)
-                "HDR", "HDR10", "HDR10+", "10-BIT" -> androidx.compose.ui.graphics.Color(0xFFFFBF83)
-                "1080P", "720P" -> androidx.compose.ui.graphics.Color(0xFF8ADFFF)
-                "H.265", "H.264", "AV1" -> androidx.compose.ui.graphics.Color(0xFF9DE0C3)
-                else -> androidx.compose.ui.graphics.Color(0xFFC7D5FF)
-            }
-            Text(
-                badge.label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (onVideo) accent else MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.background(
-                    if (onVideo) accent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.secondaryContainer,
-                    RoundedCornerShape(4.dp),
-                )
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-            )
-        }
-    }
+    fun localRules(url:String):List<MediaBadgeRule> =
+        if (url.isEmpty()) referenceBuiltIn.ifEmpty { builtIn }
+        else if(url==packUrl && imported.isNotEmpty()) imported else MediaBadgePackParser.parse(readPack(url),url)
 }

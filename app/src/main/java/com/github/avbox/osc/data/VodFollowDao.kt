@@ -11,6 +11,9 @@ interface VodFollowDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(record: VodFollow): Long
 
+    @Query("select * from vodFollow")
+    suspend fun backupRows(): List<VodFollow>
+
     @Query("select * from vodFollow order by addedTime desc")
     fun observeAll(): Flow<List<VodFollow>>
 

@@ -99,6 +99,7 @@ internal fun shouldPrefetchNextPage(
 
 @Composable
 fun HomeGridLayout(
+    categoryStrip: (@Composable (Modifier) -> Unit)? = null,
     vm: HomeViewModel,
     topPadding: Dp,
     contentPadding: PaddingValues,
@@ -177,6 +178,11 @@ fun HomeGridLayout(
             ) {
                 item(key = "recent_history", span = { GridItemSpan(maxLineSpan) }) {
                     HomeRecentHistory()
+                }
+                if (categoryStrip != null) {
+                    item(key = "category_strip", span = { GridItemSpan(maxLineSpan) }) {
+                        categoryStrip(Modifier)
+                    }
                 }
                 if (tabSort != null && tabSort.filters.isNotEmpty()) {
                     item(key = "chips_${tabSort.id}", span = { GridItemSpan(maxLineSpan) }) {

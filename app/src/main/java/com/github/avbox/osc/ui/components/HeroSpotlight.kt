@@ -58,6 +58,7 @@ import com.github.avbox.osc.bean.TMDB_SOURCE_KEY
 import com.github.avbox.osc.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 private const val HERO_SPOTLIGHT_PAGES_PER_SET = 100_000
@@ -178,25 +179,31 @@ internal fun HeroSpotlight(
     var pendingPic by remember { mutableStateOf<String?>(null) }
     val settledPage = pagerState.settledPage
     val settledVideo = videos[settledPage % count]
-    val caption = remember(session, settledVideo) {
-        session?.captions?.getOrPut(settledVideo) { HeroSession.Caption() } ?: HeroSession.Caption()
-    }
-    val fetchedRatings = caption.ratings
-    val fetchedCerts = caption.certs
-    val fetchedDouban = caption.douban
-    LaunchedEffect(caption) {
-        if (!caption.loaded) {
-            loadRatings(settledVideo) { ratings, certs ->
-                caption.ratings = ratings
-                caption.certs = certs
+    val captions = session?.captions ?: remember(videos) { mutableMapOf<Movie.Video, HeroSession.Caption>() }
+    // Keep the same effects alive as an adjacent poster becomes the current one.
+    val ratingSlots = remember { kotlinx.coroutines.sync.Semaphore(2) }
+    val doubanSlots = remember { kotlinx.coroutines.sync.Semaphore(2) }
+    for (index in heroRatingWindow(pagerState.currentPage, count)) {
+        val item = videos[index]
+        val entry = captions.getOrPut(item) { HeroSession.Caption() }
+        androidx.compose.runtime.key(entry) {
+            LaunchedEffect(entry) {
+                if (!entry.loaded) {
+                    ratingSlots.withPermit {
+                        loadRatings(item) { ratings, certs ->
+                            entry.ratings = entry.ratings + ratings
+                            entry.certs = certs
+                        }
+                    }
+                    entry.loaded = entry.certs != null
+                }
             }
-            caption.loaded = caption.certs != null
-        }
-    }
-    LaunchedEffect(caption) {
-        if (!caption.doubanLoaded && settledVideo.doubanScore == null) {
-            caption.douban = loadDoubanRating(settledVideo)
-            caption.doubanLoaded = caption.douban != null
+            LaunchedEffect(entry) {
+                if (!entry.doubanLoaded && item.doubanScore == null) {
+                    entry.douban = doubanSlots.withPermit { loadDoubanRating(item) }
+                    entry.doubanLoaded = entry.douban != null
+                }
+            }
         }
     }
     val artTitles by com.github.avbox.osc.util.HomeSettings.artTitles.collectAsState()
@@ -229,7 +236,7 @@ internal fun HeroSpotlight(
         val loader = coil3.SingletonImageLoader.get(imageContext)
         val requests = mutableListOf<coil3.request.Disposable>()
         try {
-            next.pic?.takeIf { it.isNotBlank() }?.let {
+            com.github.avbox.osc.util.VodImages.largePosterUrl(next.pic)?.takeIf { it.isNotBlank() }?.let {
                 requests += loader.enqueue(coil3.request.ImageRequest.Builder(imageContext).data(it).size(imageWidth, imageHeight).build())
             }
             if ((tablet || artTitles) && !artworkCache.containsKey(next)) {
@@ -270,7 +277,8 @@ internal fun HeroSpotlight(
             return null
         }
         if (video.pic.isNullOrBlank()) return candidate
-        return pinnedPaths.getOrPut(video) { candidate.orEmpty() }.takeIf { it.isNotEmpty() }
+        if (!candidate.isNullOrBlank() && artworkCache[video]?.first == candidate) return candidate
+        return pinnedPaths[video] ?: candidate?.takeIf { it.isNotBlank() }?.also { pinnedPaths[video] = it }
     }
     val settledPath = stablePath(settledVideo, heroArtwork.takeIf { it.isNotEmpty() } ?: settledTmdbPath?.takeIf { it.isNotEmpty() })
     val settledUrl = settledPath?.let { tmdbUrlOf(it, heroSize) } ?: settledPic
@@ -357,6 +365,7 @@ internal fun HeroSpotlight(
                         },
                     ),
                     size = heroSize,
+                    visibleHero = page == pagerState.settledPage,
                     year = video.year,
                     sourceKey = video.sourceKey,
                     tmdbCacheOnly = false,
@@ -399,19 +408,14 @@ internal fun HeroSpotlight(
                 .padding(bottom = extension + if (count > 1) 34.dp else 12.dp),
             horizontalAlignment = if (split) Alignment.Start else Alignment.CenterHorizontally,
         ) {
+            val info = captions.getOrPut(video) { HeroSession.Caption() }
             HeroSpotlightCaption(
-                video,
-                fetchedCerts.takeIf { video === settledVideo },
-                fetchedRatings.takeIf { video === settledVideo }.orEmpty(),
-                fetchedDouban.takeIf { video === settledVideo },
+                video, info.certs, info.ratings, info.douban,
                 artworkCache[video]?.second.orEmpty(),
             )
             if (immersive || split) {
-                val info = remember(session, video) {
-                    session?.captions?.getOrPut(video) { HeroSession.Caption() } ?: HeroSession.Caption()
-                }
                 val overview = info.overview
-                LaunchedEffect(video, fetchedRatings, artworkCache[video]) {
+                LaunchedEffect(video, info.ratings, artworkCache[video]) {
                     if (overview.isEmpty()) info.overview = withContext(Dispatchers.IO) { cachedOverview(video) }
                 }
                 val white by com.github.avbox.osc.util.HomeSettings.whiteText.collectAsState()
@@ -531,4 +535,10 @@ private fun HeroSpotlightDots(count: Int, selected: Int) {
             )
         }
     }
+}
+
+internal fun heroRatingWindow(page: Int, count: Int): List<Int> {
+    if (count <= 0) return emptyList()
+    val current = page % count
+    return listOf(0, 1, -1, 2, -2).map { (current + it + 2 * count) % count }.distinct()
 }

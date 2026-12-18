@@ -92,6 +92,18 @@ fun SearchScreen(vm: SearchViewModel = rememberSearchViewModel()) {
         onCollectToggle = vm::toggleVideoCollect,
     )
     val resultLayout = SearchSettingsState.resultLayout
+    var showSources by remember { mutableStateOf(false) }
+    if (showSources) {
+        val state by com.github.avbox.osc.api.SearchSourcesState.state.collectAsState()
+        SearchSourcePreferences(state, { showSources = false }) { keys ->
+            showSources = false
+            if (keys != state.pickedKeys) {
+                com.github.avbox.osc.api.SearchSourcesState.applySelection(keys)
+                selectedSource = null
+                if (searchedTitle.isNotBlank()) vm.search(searchedTitle)
+            }
+        }
+    }
 
     LaunchedEffect(query) {
         val t = query.trim()
@@ -123,7 +135,12 @@ fun SearchScreen(vm: SearchViewModel = rememberSearchViewModel()) {
         titleContent = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SearchField(query = query, onQueryChange = { query = it }, onSearch = { submit(query) }, modifier = Modifier.weight(1f), trailing = {
-                    LayoutSwitchAction(selected = resultLayout, onSelect = { SearchSettingsState.resultLayout = it })
+                    LayoutSwitchAction(selected = resultLayout, onSelect = { SearchSettingsState.resultLayout = it },
+                        onSources = {
+                            focusManager.clearFocus()
+                            com.github.avbox.osc.api.SearchSourcesState.refresh()
+                            showSources = true
+                        })
                 })
                 FilterChip(selected = exactMatch, onClick = { selectedSource = null; vm.setExactMatch(!exactMatch) }, label = { Text(stringResource(R.string.search_strict_short)) })
             }

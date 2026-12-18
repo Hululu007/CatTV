@@ -197,7 +197,7 @@ class ConfigManageViewModel(
     val toastEvent = _toastEvent.asStateFlow()
     private val tmdbState = MutableStateFlow(
         ConfigTmdbState(
-            enabled = KV.get(KVKeys.TMDB_ENABLE, false),
+            enabled = TmdbImages.enabled(),
             posterStyle = TmdbPosterStyle.of(KV.get(KVKeys.TMDB_POSTER_STYLE, 0)),
             apiKey = KV.get(KVKeys.TMDB_API_KEY, ""),
             apiBase = KV.get(KVKeys.TMDB_API_BASE, ""),
@@ -302,7 +302,7 @@ class ConfigManageViewModel(
     private fun testTmdbApi() {
         if (!beginTmdbTest(TmdbTest.Api)) return
         tmdbState.value = tmdbState.value.copy(apiBaseError = false)
-        val apiKey = tmdbState.value.apiKey.trim()
+        val apiKey = TmdbImages.apiKey(tmdbState.value.apiKey, tmdbState.value.apiBase)
         if (apiKey.isEmpty()) {
             _toastEvent.value = str(R.string.tmdb_key_required)
             endTmdbTest(TmdbTest.Api)
@@ -327,7 +327,7 @@ class ConfigManageViewModel(
     private fun testTmdbImage() {
         if (!beginTmdbTest(TmdbTest.Image)) return
         tmdbState.value = tmdbState.value.copy(imageBaseError = false)
-        val apiKey = tmdbState.value.apiKey.trim()
+        val apiKey = TmdbImages.apiKey(tmdbState.value.apiKey, tmdbState.value.apiBase)
         if (apiKey.isEmpty()) {
             _toastEvent.value = str(R.string.tmdb_key_required)
             endTmdbTest(TmdbTest.Image)
@@ -399,6 +399,11 @@ class ConfigManageViewModel(
     fun toggleSelected(value: String) {
         val cur = _selected.value
         setSelected(if (value in cur) cur - value else cur + value)
+    }
+
+    fun enterManageMode() {
+        _selected.value = emptySet()
+        _manageMode.value = true
     }
 
     fun longPressSelect(value: String) {
@@ -520,6 +525,61 @@ class ConfigManageViewModel(
         if (newItems.size == 1) {
             val item = parseSubscribe(newItems.first())
             if (vod) switchToVod(item) else switchToLive(item)
+        }
+    }
+
+    internal val mixed = androidx.compose.runtime.mutableStateListOf<com.github.avbox.osc.io.MixedSite>()
+    internal val mixedBusy = androidx.compose.runtime.mutableStateOf(false)
+    internal val mixedOpen = androidx.compose.runtime.mutableStateOf(false)
+    internal fun openMixed() {
+        if (mixedBusy.value) return
+        mixedBusy.value = true
+        viewModelScope.launch {
+            try {
+                val rows = kotlinx.coroutines.withContext(Dispatchers.IO) { com.github.avbox.osc.io.MixedSources.load() }
+                mixed.clear()
+                mixed.addAll(rows)
+                mixedOpen.value = true
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _toastEvent.value = "读取本地站源失败" }
+            finally { mixedBusy.value = false }
+        }
+    }
+    internal fun addMixed(context: android.content.Context, files: List<android.net.Uri>) {
+        if (mixedBusy.value) return
+        mixedOpen.value = true
+        mixedBusy.value = true
+        viewModelScope.launch {
+            try {
+                val imported = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    files.distinct().mapNotNull {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        try { com.github.avbox.osc.io.MixedSources.add(context,it) }
+                        catch (_: Exception) { null }
+                    }
+                }
+                val before = mixed.size
+                imported.forEach { site -> if (mixed.none { it.key == site.key }) mixed.add(site) }
+                val added = mixed.size-before
+                android.widget.Toast.makeText(context,"新增 $added，更新 ${imported.size-added}，跳过 ${files.size-imported.size}",android.widget.Toast.LENGTH_SHORT).show()
+            } finally { mixedBusy.value = false }
+        }
+    }
+    internal fun useMixed() {
+        if (mixedBusy.value || mixed.none { it.enabled }) return
+        val snapshot = mixed.toList()
+        mixedBusy.value = true
+        viewModelScope.launch {
+            try {
+                val url = kotlinx.coroutines.withContext(Dispatchers.IO) { com.github.avbox.osc.io.MixedSources.save(snapshot) }
+                _vodItems.value = saveSubscribe(SubscribeMode.Vod,"自定义站源",url)
+                mixedOpen.value = false
+                if (_activeUrl.value == url) AppBootstrap.switchVodSubscription(url)
+                else requestSwitch(parseSubscribe(_vodItems.value.first { parseSubscribe(it).url == url }),true)
+                _toastEvent.value = "已保存 ${snapshot.count { it.enabled }} 个启用站点"
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _toastEvent.value = "保存站源失败" }
+            finally { mixedBusy.value = false }
         }
     }
 

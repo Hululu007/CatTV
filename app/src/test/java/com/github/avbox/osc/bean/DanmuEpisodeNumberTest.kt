@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DanmuEpisodeNumberTest {
+    @Test fun logVarFileLabels() {
+        fun matches(file:String,label:String) = DanmuEpisodeNumber.acceptsFile("三体",file,"1","三体(2023)",label)
+        assertEquals(true,matches("三体.S01E01.2023.1080p.mkv","三体_01"))
+        assertEquals(false,matches("三体.S01E01.mkv","三体_10"))
+        assertEquals(false,matches("三体.S02E01.mkv","三体_01"))
+        assertEquals(false,matches("三体.S01E10.mkv","三体_01"))
+    }
+
     @Test fun separatesSeasonFromEpisode() {
         assertEquals(2, DanmuEpisodeNumber.parse("S01E02 1080P"))
         assertEquals(12, DanmuEpisodeNumber.parse("2x12"))

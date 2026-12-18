@@ -10,6 +10,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DetailDoubanRatingTest {
+    @Test fun verifiedSourceSharesIdEvenWhenScoreIsAlreadyPresent() = runBlocking {
+        var subject: String? = null
+        val resolver = DoubanRatingResolver(
+            metadataSources = { listOf("douban") },
+            search = { _, _ -> listOf(video("123456", note="8.6"), video("987654", year=2000)) },
+            detail = { _, _ -> null }, fetchScore = { null }, matchedSubject = { subject=it })
+        assertEquals(8.6, resolver.resolve(query()))
+        assertEquals("123456", subject)
+    }
+
     private fun query() = DoubanRatingQuery("可能的爱", 2026, "playable", "opaque-id", null, null, null, false)
     private fun video(id: String, title: String = "可能的爱", year: Int = 2026, note: String? = null) =
         Movie.Video().apply { this.id = id; name = title; this.year = year; this.note = note }

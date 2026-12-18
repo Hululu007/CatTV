@@ -68,6 +68,13 @@ class App : Application() {
         Probe.trace("boot:controlManager") { ControlManager.init(this) }
         bootMark("controlManager")
         Probe.trace("boot:appDataManager") { AppDataManager.init() }
+        if (com.github.avbox.osc.data.MobileBackup.pending()) {
+            runCatching {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                    com.github.avbox.osc.data.MobileBackup.recover()
+                }
+            }.onFailure { android.util.Log.e("CatTV", "Pending backup recovery failed") }
+        }
         bootMark("appDataManager")
         Probe.trace("boot:autoSize") {
             AutoSizeConfig.getInstance().setCustomFragment(true).unitsManager

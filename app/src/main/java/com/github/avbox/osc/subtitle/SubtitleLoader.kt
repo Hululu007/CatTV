@@ -190,6 +190,7 @@ object SubtitleLoader {
             filePath = URLDecoder.decode(filePath)
         }
         val subtitleLoadSuccessResult = SubtitleLoadSuccessResult()
+        subtitleLoadSuccessResult.content = content
         subtitleLoadSuccessResult.timedTextObject = loadAndParse(newInputStream, filePath)
         subtitleLoadSuccessResult.fileName = filePath
         subtitleLoadSuccessResult.content = content
@@ -237,7 +238,7 @@ object SubtitleLoader {
         val newInputStream = ReaderInputStream(reader, Charset.defaultCharset())
         if (".srt".equals(ext, ignoreCase = true)) {
             return FormatSRT().parseFile(fileName, newInputStream)
-        } else if (".ass".equals(ext, ignoreCase = true)) {
+        } else if (".ass".equals(ext, ignoreCase = true) || ".ssa".equals(ext, ignoreCase = true)) {
             return FormatASS().parseFile(fileName, newInputStream)
         } else if (".stl".equals(ext, ignoreCase = true)) {
             return FormatSTL().parseFile(fileName, newInputStream)

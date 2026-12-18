@@ -242,6 +242,16 @@ class PlayerKernelView : BasePlayerView, DrawHandler.Callback {
         pushRenderOutputResolution()
     }
 
+    fun onWindowModeChanged() {
+        postOnAnimation {
+            if (!isAttachedToWindow) return@postOnAnimation
+            val render = renderView() ?: return@postOnAnimation
+            if (render is com.github.avbox.osc.player.host.EngineTextureRenderView) render.recoverWindowOutput()
+            if (render is com.github.avbox.osc.player.host.EngineSurfaceRenderView) render.recoverWindowOutput()
+            exoPlayer?.redrawVideoFrame()
+        }
+    }
+
     private fun pushRenderOutputResolution() {
         val player = exoPlayer ?: return
         if (renderView() == null || renderIsSurface) return

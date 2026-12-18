@@ -32,6 +32,7 @@ class EngineRenderersFactory(
     private val videoCodecObserver: VideoCodecObserver?,
 ) : DefaultRenderersFactory(context) {
 
+    @Volatile var baseDovi = false
     @Volatile var convertedDovi = false
         private set
 
@@ -87,7 +88,7 @@ class EngineRenderersFactory(
         for (i in firstRendererIndex until out.size) {
             val outputRenderer = out[i]
             if (out[i] is MediaCodecVideoRenderer) {
-                out[i] = DolbyVisionRenderer(out[i], DolbyVisionCompatibility(context.applicationContext)) { convertedDovi = it }
+                out[i] = DolbyVisionRenderer(out[i], DolbyVisionCompatibility(context.applicationContext), baseActive={baseDovi=it}) { convertedDovi = it }
             }
             videoRendererIndices.add(i)
             videoRendererSink.add(outputRenderer)
@@ -183,7 +184,7 @@ class EngineRenderersFactory(
             if (Build.VERSION.SDK_INT >= 34) {
                 builder = builder.experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(false)
             }
-            out[i] = ReplayableCacheVideoRenderer(builder, lateThresholdToDropDecoderInputUs, videoCodecObserver)
+            out[i] = ReplayableCacheVideoRenderer(builder, lateThresholdToDropDecoderInputUs, videoCodecObserver, context)
             AppLog.i(
                 "echo-exo-video-renderer: replayable cache on, usesExoSelector=true " +
                     "preferSoft=${CodecPreferences.preferSoftwareDecode}",

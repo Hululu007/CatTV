@@ -270,6 +270,7 @@ class LivePlayActivity : BaseActivity() {
         newConfig: Configuration,
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        kernelView?.onWindowModeChanged()
         vm.setPictureInPictureMode(isInPictureInPictureMode)
         enteringPictureInPicture = false
         if (isInPictureInPictureMode) wasInPictureInPicture = true

@@ -94,7 +94,7 @@ internal object BrandStore {
     private val cache=android.util.LruCache<String,Pair<Long,List<Film>>>(60)
     private val limit=kotlinx.coroutines.sync.Semaphore(2)
     suspend fun discover(b:Brand,type:String,page:Int,order:String,year:Int,refresh:Boolean):List<Film> = withContext(Dispatchers.IO){
-        val key=KV.get(KVKeys.TMDB_API_KEY,"").trim()
+        val key=com.github.avbox.osc.util.TmdbImages.apiKey().trim()
         val ids=if(type=="tv" && b.networks.isNotEmpty()) b.networks else b.companies
         if(ids.isEmpty())return@withContext emptyList()
         val field=if(type=="tv" && b.networks.isNotEmpty()) "with_networks" else "with_companies"

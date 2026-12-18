@@ -82,12 +82,12 @@ class MediaSources(
             factory = cacheDataSourceFactory(factory, requestHeaders, useDefaultCacheKey)
         }
         return when (contentType) {
-            C.TYPE_DASH -> DashMediaSource.Factory(factory).createMediaSource(mediaItem)
+            C.TYPE_DASH -> DashMediaSource.Factory(factory).setLoadErrorHandlingPolicy(HlsErrorHandlingPolicy()).createMediaSource(mediaItem)
             C.TYPE_HLS -> HlsMediaSource.Factory(factory)
                 .setLoadErrorHandlingPolicy(HlsErrorHandlingPolicy())
                 .createMediaSource(mediaItem)
             else -> ProgressiveMediaSource.Factory(factory, DiagnosticExtractorsFactory()).createMediaSource(mediaItem)
-        }.also { AppLog.i("echo-player-media-source: ${it.javaClass.simpleName} inferredType=$contentType uri=$uri cache=$isCache") }
+        }.also { AppLog.i("echo-player-media-source: ${it.javaClass.simpleName} inferredType=$contentType cache=$isCache") }
     }
 
     fun isoMediaSource(uri: String, headers: Map<String, String>?, seekMs: Long): MediaSource =

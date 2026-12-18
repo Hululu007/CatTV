@@ -311,9 +311,24 @@ class PlayerEngine(
         }
     }
 
+    fun decoderDropPercent(): Float? {
+        val counts = internalPlayer?.videoDecoderCounters ?: return null
+        counts.ensureUpdated()
+        val dropped = counts.droppedBufferCount.toLong()
+        val total = dropped + counts.renderedOutputBufferCount
+        return if (total > 0) 100f * dropped / total else null
+    }
+
+    private var prepareClockMs = -1L
+    private var prepareCpuMs = 0L
+    var firstFrameMs = -1L
+        private set
+    private val streamBudget = StreamBudget()
+
     private val analyticsListener = object : AnalyticsListener {
 
         override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
+            streamBudget.bitrate = format.bitrate
             val profileLevel = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getCodecProfileAndLevel(format)
             AppLog.i("echo-player-video-format: mime=${format.sampleMimeType} codecs=${format.codecs} profile=${profileLevel?.first} level=${profileLevel?.second} size=${format.width}x${format.height} fps=${format.frameRate} bitrate=${format.bitrate} color=${format.colorInfo} reuse=${decoderReuseEvaluation?.result}")
         }
@@ -323,6 +338,11 @@ class PlayerEngine(
         }
 
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+            if (prepareClockMs >= 0 && renderTimeMs >= prepareClockMs && firstFrameMs < 0) {
+                firstFrameMs = renderTimeMs - prepareClockMs
+                val cpu = android.os.Process.getElapsedCpuTime() - prepareCpuMs
+                AppLog.i("echo-prepare-first-frame: elapsedMs=$firstFrameMs processCpuToCallbackMs=$cpu")
+            }
             firstFrameWatchdog.rendered()
             scheduleFirstFrameCheck()
             AppLog.i("echo-player-first-frame: renderTimeMs=$renderTimeMs")
@@ -405,7 +425,9 @@ class PlayerEngine(
             renderersFactory,
             DefaultMediaSourceFactory(appContext),
             trackSelector,
-            loadControl,
+            if (config.adaptiveBuffering && bufferTimes == PlayerEngineConfig.DEFAULT_BUFFER_TIMES)
+                BudgetLoadControl(loadControl, profile, streamBudget, DefaultBandwidthMeter.getSingletonInstance(appContext))
+            else loadControl,
             DefaultBandwidthMeter.getSingletonInstance(appContext),
             DefaultAnalyticsCollector(Clock.DEFAULT),
         )
@@ -423,7 +445,8 @@ class PlayerEngine(
     }
 
     fun setDataSource(path: String, headers: Map<String, String>?, isLive: Boolean) {
-        AppLog.i("echo-setDataSource:$path live=$isLive headers=$headers")
+        streamBudget.reset(path, isLive)
+        AppLog.i("echo-setDataSource: live=$isLive")
         var playPath = path
         if (SourcePolicy.isRtmp(playPath) && isLive) {
             val flagged = SourcePolicy.applyRtmpLiveFlag(playPath, true)
@@ -489,6 +512,8 @@ class PlayerEngine(
 
     private fun resetPlaybackStats() {
         droppedFramesTotal = 0
+        prepareClockMs = -1L
+        firstFrameMs = -1L
         activeAudioDecoder = null
         rebufferCountTotal = 0
         playbackStarted = false
@@ -533,6 +558,9 @@ class PlayerEngine(
         }
         if (isoSession && !retriedAsBdav) start = 0L
         speedPlaybackParameters?.let { exo.setPlaybackParameters(it) }
+        prepareCpuMs = android.os.Process.getElapsedCpuTime()
+        prepareClockMs = android.os.SystemClock.elapsedRealtime()
+        firstFrameMs = -1L
         exo.setMediaSource(source, start)
         startPositionApplied = true
         exo.prepare()
@@ -632,6 +660,7 @@ class PlayerEngine(
         videoRenderersDisabled = false
         pendingOutputWidth = 0
         pendingOutputHeight = 0
+        boundSurface = null
         outputSurfacePresent = false
         speedPlaybackParameters = null
         config.videoCodecObserver?.onCodecReleased()
@@ -724,7 +753,13 @@ class PlayerEngine(
     val playbackState: Int
         get() = internalPlayer?.playbackState ?: Player.STATE_IDLE
 
+    private var boundSurface: Surface? = null
+
     fun setVideoSurface(surface: Surface?) {
+        if (surface != null && surface === boundSurface && surface.isValid && outputSurfacePresent && !videoOutputInvalid) {
+            resendPendingOutputResolution()
+            return
+        }
         firstFrameWatchdog.resetWindow()
         val invalid = surface == null || !surface.isValid
         AppLog.i(
@@ -732,7 +767,8 @@ class PlayerEngine(
                 + " invalid=" + invalid + " disabled=" + videoRenderersDisabled,
         )
         if (!invalid && !outputSurfacePresent) firstFrameWatchdog.reset()
-        internalPlayer?.setVideoSurface(surface)
+        boundSurface = if (invalid) null else surface
+        internalPlayer?.setVideoSurface(boundSurface)
         outputSurfacePresent = !invalid
         setVideoOutputInvalid(invalid)
         resendPendingOutputResolution()
@@ -751,6 +787,7 @@ class PlayerEngine(
     fun clearVideoOutput() {
         firstFrameWatchdog.resetWindow()
         internalPlayer?.clearVideoSurface()
+        boundSurface = null
         outputSurfacePresent = false
         setVideoOutputInvalid(true)
     }
@@ -758,6 +795,7 @@ class PlayerEngine(
     fun detachVideoSurface() {
         firstFrameWatchdog.resetWindow()
         internalPlayer?.clearVideoSurface()
+        boundSurface = null
         outputSurfacePresent = false
         AppLog.i("echo-exo-detach-surface: renderers kept")
     }
@@ -856,6 +894,7 @@ class PlayerEngine(
         )
     }
 
+    val baseDovi: Boolean get() = audioRenderersFactory?.baseDovi == true
     val convertedDovi: Boolean get() = audioRenderersFactory?.convertedDovi == true
 
     val videoDecoderName: String
@@ -1039,6 +1078,31 @@ class PlayerEngine(
     fun setInternalSubtitleDelay(milliseconds: Int) {
         trackSelection.setInternalSubtitleDelay(milliseconds)
     }
+
+    fun badgeTokens(): String {
+        val exo = internalPlayer ?: return ""
+        val video = exo.videoFormat ?: getSelectedVideoFormat()
+        val audio = exo.audioFormat ?: getSelectedAudioFormat()
+        val tags = com.github.avbox.osc.player.mediaBadgeFormatTokens(video, audio)
+        val path = currentPlayPath.orEmpty().substringBefore('?').substringBefore('#')
+        val container = when {
+            video?.containerMimeType == "video/x-matroska" -> "MKV"
+            video?.containerMimeType == "video/mp4" -> "MP4"
+            path.endsWith(".mp4", true) -> "MP4"
+            path.endsWith(".mkv", true) -> "MKV"
+            else -> ""
+        }
+        val sub = trackSelection.getSelectedTextFormat()
+        val language = when (sub?.language?.lowercase()) {
+            "zh-hans","zh-cn","zh-sg","chs" -> "简中 CHS"
+            "zh-hant","zh-tw","zh-hk","cht" -> "繁中 CHT"
+            "en","eng" -> "英文 ENG"
+            else -> ""
+        }
+        return listOf(tags, container, language, sub?.label.orEmpty().take(64)).joinToString(" ").trim()
+    }
+
+    fun badgeFilename() = android.net.Uri.parse(currentPlayPath.orEmpty()).lastPathSegment.orEmpty().takeLast(200)
 
     fun getSelectedVideoFormat(): Format? {
         return trackSelection.getSelectedVideoFormat()

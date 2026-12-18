@@ -53,6 +53,10 @@ internal fun PlayerSurfaceHost(controller: VideoPlayerController, onPictureInPic
                 modifier = Modifier.videoRectLayout(controller.state.videoRect),
             )
             AndroidView(
+                factory = { context -> tv.home.AssLayer(context).also { controller.subtitleView.assLayer = it } },
+                modifier = Modifier.videoRectLayout(controller.state.videoRect),
+            )
+            AndroidView(
                 factory = { adopt(controller.lyricView) },
                 modifier = Modifier.fillMaxSize(),
             )

@@ -86,27 +86,66 @@ class CardPickerPresentationTest {
         compose.runOnIdle { assertEquals(1, chosen) }
     }
 
-    @Test fun allLayoutsRenderIncludingBothStackedCarousels() {
+    @Test
+    @Config(qualifiers = "zh-rCN-w1200dp-h800dp-xhdpi")
+    fun tabletShowcase() = renderCards(true)
+
+    @Test fun allLayoutsRenderIncludingBothStackedCarousels() = renderCards(false)
+
+    private fun renderCards(tablet: Boolean) {
         val selected = mutableIntStateOf(0)
         val samples = localCardPreviewVideos(listOf("时光代理人", "火柴盒大电影", "人性本兽", "魔女嘉莉"), "照片中的时光与故事。")
         compose.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalCardPreviewMode provides true) {
-                    Box(Modifier.size(420.dp, 800.dp).testTag("layout").verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(if (tablet) 1100.dp else 420.dp, 800.dp).testTag("layout").verticalScroll(rememberScrollState())) {
                         HomeCardCollection(selected.intValue, samples, { 36 }, {})
                     }
                 }
             }
         }
         for (layout in com.github.avbox.osc.util.referenceHomeCardLayouts + com.github.avbox.osc.util.navigationCardLayouts) {
+            if (tablet && layout !in 20..27 && layout != 5) continue
             compose.runOnIdle { selected.intValue = layout }
             compose.waitForIdle()
             assertTrue(compose.onNodeWithTag("layout").fetchSemanticsNode().boundsInRoot.height > 0f)
-            if (layout in listOf(2, 5, 8, 14)) System.getenv("CATTV_UI_SCREENSHOT_DIR")?.let { directory ->
-                File(File(directory).also { it.mkdirs() }, "card-layout-$layout.png").outputStream().use {
+            if (layout in com.github.avbox.osc.util.referenceHomeCardLayouts) System.getenv("CATTV_UI_SCREENSHOT_DIR")?.let { directory ->
+                File(File(directory).also { it.mkdirs() }, if (tablet) "tablet-layout-$layout.png" else "card-layout-$layout.png").outputStream().use {
                     compose.onNodeWithTag("layout").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
             }
+        }
+    }
+
+    @Test fun showcaseSwipesAndLoops() {
+        val samples = localCardPreviewVideos(listOf("时光代理人", "火柴盒大电影", "人性本兽", "魔女嘉莉"), "")
+        val layout = mutableIntStateOf(23)
+        var current: String? = null
+        compose.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalCardPreviewMode provides true) {
+                    Box(Modifier.size(420.dp, 300.dp).testTag("gallery")) {
+                        HomeCardCollection(layout.intValue, samples, { null }, {}, onActiveVideo = { current = it.name })
+                    }
+                }
+            }
+        }
+        for (id in 23..27) {
+            compose.runOnIdle { layout.intValue = id }
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals(samples.first().name, current) }
+            compose.onNodeWithTag("gallery").performTouchInput {
+                val travel = when (id) {
+                    23, 25 -> .36f
+                    26 -> .44f
+                    else -> .57f
+                }
+                swipe(androidx.compose.ui.geometry.Offset(width*.36f, height*.28f),
+                    androidx.compose.ui.geometry.Offset(width*(.36f + travel), height*.28f), durationMillis=500)
+            }
+            compose.mainClock.advanceTimeBy(1200)
+            compose.waitForIdle()
+            compose.runOnIdle { assertEquals("layout $id", samples.last().name, current) }
         }
     }
 

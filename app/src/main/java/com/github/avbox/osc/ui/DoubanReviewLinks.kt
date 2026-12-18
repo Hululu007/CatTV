@@ -18,17 +18,20 @@ import com.github.avbox.osc.bean.DoubanReview
 
 @Composable
 internal fun DoubanReviewLinks(vm: DetailViewModel, title: String) {
-    var subject by remember { mutableStateOf<String?>(null) }
-    var tab by remember { mutableStateOf<Boolean?>(null) }
+    val initial by vm.shortReviews.collectAsState()
+    val ink=MaterialTheme.colorScheme.onSurface
+    var subject by remember(initial) { mutableStateOf(initial?.first) }
+    var tab by remember { mutableStateOf(false) }
     val cache = remember { mutableStateMapOf<Boolean, List<DoubanReview>>() }
     var loading by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(tab, retry) {
-        val selected = tab ?: return@LaunchedEffect
+    LaunchedEffect(tab, retry,initial) {
+        val selected = tab
+        if(!selected && (retry==0 || initial?.second?.isNotEmpty()==true)) return@LaunchedEffect
         if (selected in cache) return@LaunchedEffect
         loading = true
         try {
-            val id = subject ?: vm.reviewSubject()
+            val id = subject ?: if(initial==null) return@LaunchedEffect else vm.reviewSubject()
             subject = id
             cache[selected] = id?.let { vm.loadReviews(it, selected) }.orEmpty()
         } finally { loading = false }
@@ -46,21 +49,22 @@ internal fun DoubanReviewLinks(vm: DetailViewModel, title: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("豆瓣评论", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton({ open(url) }) { Text("在豆瓣打开 ↗") }
+            TextButton({ open(url) }) { Text("在豆瓣打开 ↗",color=ink) }
         }
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(false, true).forEach { long ->
                 FilterChip(tab == long, {
                     if (tab == long && cache[long]?.isEmpty() == true) { cache.remove(long); retry++ }
                     tab = long
-                }, { Text(if (long) "长评" else "短评") }, shape = CircleShape)
+                }, { Text(if (long) "长评" else "短评") }, shape = CircleShape,border=null,colors=FilterChipDefaults.filterChipColors(
+                    containerColor=ink.copy(alpha=.08f),labelColor=ink,
+                    selectedContainerColor=ink.copy(alpha=.19f),selectedLabelColor=ink))
             }
         }
-        val rows = tab?.let { cache[it] }
+        val rows = cache[tab] ?: if(!tab) initial?.second else null
         when {
-            tab == null -> Text("选择短评或长评，查看豆瓣用户的观点", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
-            loading || rows == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
-            rows.isEmpty() -> TextButton({ cache.remove(tab!!); retry++ }) { Text("暂未读取到评论，点击重试") }
+            loading || rows == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp),color=ink)
+            rows.isEmpty() -> TextButton({ cache.remove(tab); retry++ }) { Text("暂未读取到评论，点击重试",color=ink) }
             else -> key(tab) { ReviewCards(rows) { open(it.link ?: url) } }
         }
     }
@@ -68,7 +72,13 @@ internal fun DoubanReviewLinks(vm: DetailViewModel, title: String) {
 
 @Composable
 internal fun ReviewCards(rows: List<DoubanReview>, onOpen: (DoubanReview) -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val scheme=MaterialTheme.colorScheme
+    val dark=scheme.onSurface.luminance()>.5f
+    val colors=scheme.copy(
+        surfaceContainer=if(dark) Color(0xFF252529) else Color.White,
+        onSurfaceVariant=scheme.onSurface.copy(alpha=.72f),
+        secondaryContainer=scheme.onSurface.copy(alpha=.12f),
+        primary=scheme.onSurface)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = (maxWidth * .81f).coerceAtMost(380.dp)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -87,7 +97,7 @@ internal fun ReviewCards(rows: List<DoubanReview>, onOpen: (DoubanReview) -> Uni
                                 Text(review.date, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                             }
                             review.stars?.let { Text("★".repeat(it) + "☆".repeat(5-it),
-                                color = if (colors.surface.luminance() > .5f) Color(0xFF965600) else Color(0xFFFFC65B)) }
+                                color = if (!dark) Color(0xFF965600) else Color(0xFFFFC65B)) }
                         }
                         if (review.title.isNotBlank()) Text(review.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(review.text, style = MaterialTheme.typography.bodyMedium, minLines = 4, maxLines = 6, overflow = TextOverflow.Ellipsis)

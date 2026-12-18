@@ -16,7 +16,7 @@ import com.github.avbox.osc.util.AgeCert
 import com.github.avbox.osc.util.KV
 
 internal object AgeBadgeSettings {
-    var mode by mutableStateOf(KV.get("age_rating_mode_mobile", "US").let { if (it in listOf("US", "TW", "OFF")) it else "US" })
+    var mode by mutableStateOf(KV.get("age_rating_mode_mobile", "TW").let { if (it in listOf("US", "TW", "OFF")) it else "TW" })
         private set
     fun select(value: String) {
         if (KV.put("age_rating_mode_mobile", value)) mode = value
@@ -28,13 +28,14 @@ internal fun AgeCertificationBadge(detail: com.github.avbox.osc.bean.TmdbDetail?
     val mode = AgeBadgeSettings.mode
     if (mode == "OFF" || detail == null) return
     val values = detail.certifications.orEmpty()
+    val explicit18 = values.values.any { it.trim().uppercase() in setOf("18+", "18", "R18+", "R18", "限制級", "限制级") }
     val us = values["US"]?.let { AgeCert.us(it, it.startsWith("TV-")) }
     val tw = AgeCert.tw(values["TW"])
     val direct = if (mode == "TW") tw != null else us != null
     val global = values.entries.firstNotNullOfOrNull { (region, raw) ->
         AgeCert.globalLevel(raw, region, raw.startsWith("TV-")).takeIf { it in 0..4 }
     }
-    val level = global ?: detail.ageHint ?: detail.genres.maxOfOrNull {
+    val level = if (explicit18 && !direct) 4 else global ?: detail.ageHint ?: detail.genres.maxOfOrNull {
         when (it) {
             "恐怖" -> 3
             "犯罪", "悬疑", "惊悚", "动作", "战争" -> 2
@@ -56,7 +57,7 @@ internal fun AgeCertificationBadge(detail: com.github.avbox.osc.bean.TmdbDetail?
                     fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
             }
         } else {
-            val label = us ?: listOf("G", "PG", "PG-13", "R", "NC-17")[band ?: return]
+            val label = us ?: if (band == 4) "18+" else listOf("G", "PG", "PG-13", "R", "NC-17")[band ?: return]
             Text(label, Modifier.border(0.7.dp, color, shape).then(inset), color = color,
                 fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
         }

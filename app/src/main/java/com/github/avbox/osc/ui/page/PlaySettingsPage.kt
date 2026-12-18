@@ -275,6 +275,26 @@ internal fun PlayControls(section: Int) {
                 }
             }
     }
+    if (section == 3 || section == -1) SettingsGroup(title = "ExoPlayer · 下次播放生效") {
+        SettingsCard(SettingsCardPosition.FIRST) {
+            SettingsSwitchRow(title = "ASS 特效字幕", checked = config.nativeAss,
+                onCheckedChange = { PlaybackSettingsState.nativeAss = it })
+            if (config.nativeAss) SettingsSwitchRow(title = "libass 兼容模式 · 720p",
+                checked = config.assCompat, onCheckedChange = { PlaybackSettingsState.assCompat = it })
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            SettingsCard(SettingsCardPosition.MIDDLE) {
+                val modes = listOf("自动适配", "系统默认", "兼容 SDR")
+                SettingsOptionMenuRow(title = "HDR 色调映射", options = modes,
+                    selectedIndex = config.hdrMode.coerceIn(0, 2), valueText = modes[config.hdrMode.coerceIn(0, 2)],
+                    onSelect = { PlaybackSettingsState.hdrMode = it })
+            }
+        }
+        SettingsCard(SettingsCardPosition.LAST) {
+            SettingsSwitchRow(title = "智能缓冲", subtitle = "使用默认缓冲倍数时，根据网络和视频码率调整预加载",
+                checked = config.smartBuffer, onCheckedChange = { PlaybackSettingsState.smartBuffer = it })
+        }
+    }
     if (section == 5 || section == -1) SettingsGroup(title = "音轨") {
                 SettingsCard(SettingsCardPosition.MIDDLE) {
                     SettingsSwitchRow(
@@ -288,6 +308,12 @@ internal fun PlayControls(section: Int) {
     if (section == 4 || section == -1) {
         SettingsGroup(title = "播放行为") {
                 SettingsCard(SettingsCardPosition.MIDDLE) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_player_clock),
+                        subtitle = stringResource(R.string.settings_player_clock_hint),
+                        checked = config.persistentClock,
+                        onCheckedChange = { PlaybackSettingsState.persistentClock = it },
+                    )
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_swipe_fullscreen),
                         leadingIconRes = R.drawable.ic_detail_fullscreen,

@@ -97,6 +97,24 @@ fun PlayerOverlay(
         ) {
             PlayerTopBar(state, actions, onPictureInPicture = pipAction)
         }
+        if (!state.previewMode && !state.topRightVisible &&
+            com.github.avbox.osc.player.state.PlaybackSettingsState.config.persistentClock) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                    .padding(end = playerEdgePadding(), top = 12.dp),
+                factory = { context ->
+                    android.widget.TextClock(context).apply {
+                        format12Hour = "HH:mm"
+                        format24Hour = "HH:mm"
+                        setTextColor(android.graphics.Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                        setShadowLayer(3f * resources.displayMetrics.density, 0f, 1f, android.graphics.Color.BLACK)
+                        isClickable = false
+                        isFocusable = false
+                    }
+                },
+            )
+        }
         val badgeDisplay = if (!state.previewMode && !state.locked && !state.topLeftVisible) {
             playerBadgeDisplay()
         } else null

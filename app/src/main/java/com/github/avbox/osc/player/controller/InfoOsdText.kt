@@ -77,6 +77,7 @@ internal object InfoOsdText {
                 (PlayerTextFormat.displaySpeed(speed, true) + " · " + bitrateText(throughput) + marginText(throughput, video))
         )
         left.add(context.getString(R.string.osd_memory) to memoryText(context))
+        cpuText()?.let { left.add("应用 CPU" to it) }
         left.add(context.getString(R.string.osd_heap) to heapText())
         left.add(context.getString(R.string.osd_playback) to playbackText(context, state, exo))
         val footer = context.getString(R.string.osd_config) to configText(context, view, exo)
@@ -110,6 +111,21 @@ internal object InfoOsdText {
         state.updateInfoOsdFooter(footer)
     }
 
+    private var cpuAt = 0L
+    private var cpuUsed = 0L
+    private var cpuLast: String? = null
+    private fun cpuText(): String? {
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = now - cpuAt
+        if (elapsed < 1000 && cpuAt != 0L) return cpuLast
+        val used = android.os.Process.getElapsedCpuTime()
+        cpuLast = if (cpuAt == 0L || elapsed > 8000L) null else
+            String.format(Locale.US, "%.1f%% · 单核为 100%%", (used - cpuUsed) * 100.0 / elapsed)
+        cpuUsed = used
+        cpuAt = now
+        return cpuLast
+    }
+
     private fun videoText(format: Format?, exo: ExoPlayer?): String {
         if (format == null) return "-"
         val parts = ArrayList<String>()
@@ -122,18 +138,27 @@ internal object InfoOsdText {
         val codecs = format.codecs
         if (!codecs.isNullOrEmpty()) parts.add(codecs)
         format.colorInfo?.lumaBitdepth?.takeIf { it > 0 }?.let { parts.add("${it}bit") }
+        when (format.colorInfo?.colorSpace) {
+            androidx.media3.common.C.COLOR_SPACE_BT2020 -> parts.add("BT.2020")
+            androidx.media3.common.C.COLOR_SPACE_BT709 -> parts.add("BT.709")
+        }
         when(format.colorInfo?.colorTransfer) {
             androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> parts.add("PQ")
             androidx.media3.common.C.COLOR_TRANSFER_HLG -> parts.add("HLG")
         }
-        if (exo?.convertedDovi() == true) parts.add("DV P7 → P8.1 转换")
+        if (exo?.baseDovi() == true) parts.add("DV P7 → HDR10 基础层")
+        else if (exo?.convertedDovi() == true) parts.add("DV P7 → P8.1 转换")
         else Regex("""(?i)(?:^|,\s*)(?:dvhe|dvh1|dvav|dva1)\.(\d{2})\.""")
             .find(codecs.orEmpty())?.let { parts.add("DV P" + it.groupValues[1].toInt()) }
         return parts.joinToString(" · ")
     }
 
     private fun frameRateText(format: Format, exo: ExoPlayer?): String {
-        if (format.frameRate > 0f) return format.frameRate.toInt().toString() + "fps"
+        if (format.frameRate > 0f) {
+            val source = String.format(Locale.US, "%.2f fps", format.frameRate)
+            val observed = exo?.measuredFrameRate() ?: 0f
+            return if (observed > 0f) source + String.format(Locale.US, " · 实测 %.1f fps",observed) else source
+        }
         val measured = exo?.measuredFrameRate() ?: 0f
         if (measured <= 0f) return ""
         return String.format(Locale.US, "%.1ffps", measured)
@@ -217,6 +242,8 @@ internal object InfoOsdText {
         parts.add(context.getString(playStateRes(state)))
         parts.add(timeText(state.position) + " / " + timeText(state.duration))
         if (exo != null) parts.add(context.getString(R.string.osd_dropped_frames, exo.droppedFrames()))
+        exo?.decoderDropPercent()?.let { parts.add(String.format(java.util.Locale.ROOT, "解码器丢帧 %.2f%%", it)) }
+        exo?.prepareToFrameMs()?.takeIf { it >= 0 }?.let { parts.add("准备至首帧 ${it} ms") }
         if (exo != null) parts.add(context.getString(R.string.osd_rebuffer, exo.rebufferCount()))
         return parts.joinToString(" · ")
     }

@@ -76,7 +76,10 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
         instance.setOptionString("gpu-context", "android")
         instance.setOptionString("hwdec", KV.get("mpv_hwdec", "mediacodec-copy"))
         instance.setOptionString("cache", "yes")
-        instance.setOptionString("demuxer-max-bytes", "${KV.get("mpv_cache_mb", 64)}MiB")
+        val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        val requested = KV.get("mpv_cache_mb", 64)
+        val budget = if (memory?.isLowRamDevice == true) minOf(requested, 32) else requested
+        instance.setOptionString("demuxer-max-bytes", "${budget}MiB")
         instance.setOptionString("idle", "yes")
         instance.setOptionString("keep-open", "no")
         instance.setOptionString("input-default-bindings", "no")
@@ -139,7 +142,7 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
         observer = listener
         instance.addObserver(listener)
         instance.observeProperty("paused-for-cache", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
-        surface?.let(instance::attachSurface)
+        surface?.takeIf { it.isValid }?.let(instance::attachSurface)
     }
 
     private fun reportSize() {
@@ -222,6 +225,8 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
         requestedPlay = false
         prepareJob?.cancel()
         scope.cancel()
+        main.removeCallbacksAndMessages(null)
+        surface = null
         generation++
         val instance = mpv
         mpv = null
@@ -265,9 +270,10 @@ class MpvPlayer(private val context: Context) : KernelPlayer() {
     }
 
     override fun setSurface(surface: Surface?) {
-        if (this.surface === surface) return
-        this.surface = surface
-        if (surface != null && surface.isValid) mpv?.attachSurface(surface) else mpv?.detachSurface()
+        val valid = surface?.takeIf { it.isValid }
+        if (this.surface === valid) return
+        this.surface = valid
+        if (valid != null) mpv?.attachSurface(valid) else mpv?.detachSurface()
     }
     override fun setDisplay(holder: SurfaceHolder?) {
         holder?.surfaceFrame?.takeIf { it.width() > 0 && it.height() > 0 }?.let {

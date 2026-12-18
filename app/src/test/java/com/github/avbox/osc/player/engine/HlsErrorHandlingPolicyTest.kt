@@ -11,6 +11,10 @@ import java.io.InterruptedIOException
 
 class HlsErrorHandlingPolicyTest {
 
+    @Test fun retriesBackOff() {
+        assertEquals(listOf(500L, 1000L, 2000L), (1..3).map(HlsErrorHandlingPolicy::retryDelay))
+    }
+
     private val policy = HlsErrorHandlingPolicy()
 
     @Test

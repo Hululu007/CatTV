@@ -9,10 +9,13 @@ class VideoSizeGate {
 
         fun qualityTag(width: Int, height: Int): String {
             val short = minOf(width, height)
+            val long = maxOf(width, height)
             return when {
+                short >= 4320 || (long >= 7680 && short >= 2880) -> "8K"
                 short >= 2160 -> "2160P"
+                long >= 3840 && short >= 1440 -> "4K"
                 short >= 1440 -> "1440P"
-                short >= 1080 -> "1080P"
+                short >= 1080 || (long >= 1920 && short >= 768) -> "1080P"
                 short >= 720 -> "720P"
                 short >= 480 -> "480P"
                 short >= 360 -> "360P"

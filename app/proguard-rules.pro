@@ -330,3 +330,5 @@
 
 # Media3 discovers this optional renderer by name.
 -keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { public <init>(...); }
+
+-keep class tv.home.AssLayer { native <methods>; }

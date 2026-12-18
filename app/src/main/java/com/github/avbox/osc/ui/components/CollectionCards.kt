@@ -9,8 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,36 +32,73 @@ internal fun CollectionCards(layout: Int, entries: List<CardCollectionEntry>, on
             PressableCard(onClick = { onClick(entry) }, modifier = Modifier.width(width), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(if(layout == 19) 16.dp else 0.dp)) {
                     if (layout == 19) {
-                        Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(entry.loadedCount.toString(), style = MaterialTheme.typography.headlineLarge)
-                        Text(stringResource(R.string.card_loaded_resources), style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(entry.loadedCount.toString(), style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            entry.pictures.firstOrNull()?.let {
+                                CollectionPicture(it, Modifier.size(48.dp, 66.dp))
+                            }
+                        }
+                        Text(stringResource(R.string.card_loaded_resources), Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else if (layout == 17) {
-                        Row(Modifier.fillMaxWidth().height(84.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(96.dp).fillMaxHeight()) {
-                                for (index in 2 downTo 0) CollectionPicture(entry.pictures.getOrNull(index),
-                                    Modifier.offset(x = (index * 10).dp).width(54.dp).fillMaxHeight()
-                                        .graphicsLayer { rotationZ = (index - 1) * 7f })
-                            }
-                            Text(entry.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.fillMaxWidth().height(108.dp).background(MaterialTheme.colorScheme.secondaryContainer)
+                            .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PosterFan(entry.pictures, Modifier.width(98.dp).height(92.dp))
+                            Text(entry.title, Modifier.weight(1f).padding(start = 8.dp),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                    } else if (layout == 18) {
+                        Row(Modifier.fillMaxWidth().height(116.dp).padding(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CollectionPicture(entry.pictures.firstOrNull(), Modifier.weight(1.4f).fillMaxHeight())
+                            if (entry.pictures.size > 1) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                entry.pictures.drop(1).take(2).forEach {
+                                    CollectionPicture(it, Modifier.weight(1f).fillMaxWidth())
+                                }
+                            }
+                        }
+                        if (options.title) Text(entry.title, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     } else {
-                        Box(Modifier.fillMaxWidth().aspectRatio(if(layout == 15) 2f / 3 else 16f / 9)) {
-                            CollectionPicture(entry.pictures.firstOrNull(), Modifier.fillMaxSize())
-                            if (layout == 16 && entry.logo != null && com.github.avbox.osc.ui.adaptive().tablet) {
-                                AsyncImage(entry.logo, entry.title, modifier = Modifier.align(Alignment.TopCenter)
-                                    .fillMaxWidth(.68f).fillMaxHeight(.42f).padding(top = 6.dp), contentScale = ContentScale.Fit)
+                        if (layout == 15) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
+                                CollectionPicture(entry.pictures.firstOrNull(), Modifier.fillMaxSize())
+                                if (options.title) {
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                        0f to Color.Transparent, .48f to Color.Transparent, 1f to Color(0xF009101D))))
+                                    Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                                        Box(Modifier.size(18.dp, 3.dp).background(Color(0xFFF2C681), RoundedCornerShape(2.dp)))
+                                        Text(entry.title, Modifier.padding(top = 6.dp), color = Color.White,
+                                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
                             }
-                            if(options.title && layout != 18) Text(entry.title,
-                                Modifier.align(if (layout == 16 && entry.logo == null) Alignment.Center else Alignment.BottomCenter)
-                                    .then(if (layout == 16) Modifier.clip(RoundedCornerShape(18.dp)) else Modifier.fillMaxWidth())
-                                    .background(if (layout == 16) androidx.compose.ui.graphics.Color.Black.copy(alpha = .48f) else MaterialTheme.colorScheme.surface.copy(alpha = .72f))
-                                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                                color = if (layout == 16) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else {
+                            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                .background(MaterialTheme.colorScheme.primaryContainer)) {
+                                entry.pictures.firstOrNull()?.let { TileArtwork(it, Modifier.fillMaxSize()) }
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                    0f to Color.Transparent, .34f to Color.Transparent, 1f to Color(0xEA080D17))))
+                                if (!entry.logo.isNullOrBlank()) {
+                                    AsyncImage(entry.logo, null, modifier = Modifier.align(Alignment.TopEnd)
+                                        .padding(12.dp).widthIn(max = 86.dp).height(28.dp), contentScale = ContentScale.Fit)
+                                }
+                                if (options.title) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(entry.title, Modifier.weight(1f), color = Color.White,
+                                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("›", Modifier.padding(start = 8.dp), color = Color.White,
+                                        style = MaterialTheme.typography.headlineSmall)
+                                }
+                            }
                         }
-                        if (layout == 18 && options.title) Text(entry.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

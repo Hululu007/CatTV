@@ -101,7 +101,7 @@ struct RootView: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         if library.site?.isDouban == true {
-                            Text("豆瓣榜单 · 仅提供资料和预告片").font(.footnote).foregroundStyle(.secondary)
+                            Text("豆瓣榜单 · 在详情页查找正片或播放预告").font(.footnote).foregroundStyle(.secondary)
                         }
                         if library.site?.biliCategories != nil, !library.busy, library.videos.isEmpty,
                            let word = library.query.category ?? library.categories.first?.id,
@@ -324,6 +324,59 @@ struct ConfigurationView: View {
             .sheet(isPresented: $showQRCode) { ConfigurationQRCode(text: library.collection.active?.origin?.absoluteString ?? "") }
     }
 }
+private struct FilmSources: View {
+    let title: String
+    @EnvironmentObject var library: LibraryModel
+    @EnvironmentObject var playback: PlaybackModel
+    @State private var showSearch = false
+    @State private var showFiles = false
+    @State private var showLink = false
+    @State private var link = ""
+    @State private var sources: [SourceSite] = []
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("正片").font(.headline)
+            Button("在已保存的点播源中搜索《\(title)》") {
+                sources = library.featureSources()
+                guard !sources.isEmpty else {
+                    problem = "没有可搜索的直连点播源。请在配置中心添加兼容接口，或选择自己的视频。"
+                    return
+                }
+                problem = nil
+                playback.stop()
+                showSearch = true
+            }.accessibilityIdentifier("find-feature")
+            HStack {
+                Button("本地视频") { showFiles = true }
+                Button("播放直链") { link = ""; showLink = true }
+            }.buttonStyle(.bordered)
+            if let problem { Text(problem).foregroundStyle(.secondary).font(.footnote) }
+        }
+        .sheet(isPresented: $showSearch) { GlobalSearchView(initialQuery: title, sites: sources) }
+        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video]) { result in
+            do {
+                let file = try result.get()
+                try playback.playPersonalMedia(file, title: file.lastPathComponent)
+                problem = nil
+            } catch { problem = error.localizedDescription }
+        }
+        .alert("播放视频直链", isPresented: $showLink) {
+            TextField("https://…", text: $link).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("取消", role: .cancel) { link = "" }
+            Button("播放") {
+                defer { link = "" }
+                do {
+                    let url = try ConfigurationImport.address(link)
+                    try playback.playPersonalMedia(url, title: title)
+                    problem = nil
+                } catch { problem = error.localizedDescription }
+            }
+        } message: { Text("输入你有权访问的 MP4 或 HLS 视频地址。") }
+    }
+}
+
 struct DetailView: View {
     let summary: Video
     let source: SourceSite?
@@ -354,6 +407,11 @@ struct DetailView: View {
                 CommentDisplay()
             }
             if playback.activeLineID != nil && !playback.isLive {
+                Button { playback.stop() } label: {
+                    Image(systemName: "xmark").foregroundStyle(.white).frame(width: 44, height: 44)
+                        .background(.black.opacity(0.55), in: Circle())
+                }.accessibilityLabel("关闭播放").accessibilityIdentifier("close-playback")
+                    .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                 Button { expanded = true } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .foregroundStyle(.white).frame(width: 44, height: 44)
@@ -369,6 +427,7 @@ struct DetailView: View {
         Text("播放进度：\(Int(playback.elapsedSeconds))秒").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("playback-progress")
     }
     @ViewBuilder private var details: some View {
+        if source?.isDouban == true { FilmSources(title: summary.name) }
         VStack(alignment: .leading, spacing: 8) {
             Text((video ?? summary).name).font(.title3.bold())
             let item = video ?? summary
@@ -401,7 +460,7 @@ struct DetailView: View {
                     ForEach(parsers) { parser in Button(parser.name) { selectedParser = parser } }
                 }
             }
-            Text("线路").font(.headline)
+            Text(source?.isDouban == true ? "预告片" : "线路").font(.headline)
             ScrollView(.horizontal) {
                 HStack {
                     ForEach(video.lines) { line in
@@ -459,7 +518,12 @@ struct DetailView: View {
         .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showMediaTracks) { MediaTracksView() }
             .onAppear { chrome.enter(navigationID) }
-            .onDisappear { chrome.leave(navigationID) }
+            .onDisappear {
+                chrome.leave(navigationID)
+                if !expanded && !showMediaTracks && !playback.isLive && playback.activeLineID != nil {
+                    playback.stop()
+                }
+            }
             .task {
                 do { video = try await library.detail(summary, source: source) }
                 catch is CancellationError {} catch { library.error = error.localizedDescription }

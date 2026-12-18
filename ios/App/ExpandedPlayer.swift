@@ -145,6 +145,7 @@ struct ExpandedPlayer: View {
         VStack(spacing: 0) {
             HStack {
                 icon("chevron.left", "退出全屏") { dismiss() }
+                icon("xmark.circle", "关闭播放") { playback.stop(); dismiss() }
                 Text(playback.title + "  " + playback.episodeName).lineLimit(1)
                     .accessibilityIdentifier("expanded-title")
                 Spacer()

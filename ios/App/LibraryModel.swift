@@ -30,6 +30,21 @@ final class LibraryModel: ObservableObject {
     @Published var pluginToInspect: SourceSite?
     private let configurations = ConfigurationRepository()
     private let catalog = CatalogRepository()
+    func featureSources() -> [SourceSite] {
+        var result: [SourceSite] = []
+        var seen = Set<String>()
+        for document in collection.documents {
+            guard let config = document.id == collection.activeID ? configuration : (try? document.configuration()) else { continue }
+            for var site in config.sites where site.canLoadCatalog {
+                guard !["0", "false"].contains(site.searchable?.text?.lowercased() ?? ""),
+                      seen.insert(site.api + "\n" + site.key).inserted else { continue }
+                site.key = document.id.uuidString + "/" + site.key
+                site.name = document.name + " · " + site.name
+                result.append(site)
+            }
+        }
+        return result
+    }
     var searchSites: [SourceSite] {
         var result = configuration?.sites.filter(\.canLoadCatalog) ?? []
         if let bili = configuration?.sites.first(where: { $0.biliCategories != nil }) { result.append(bili) }

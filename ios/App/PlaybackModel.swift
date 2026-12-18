@@ -181,7 +181,7 @@ final class PlaybackModel: ObservableObject {
                 guard let self, item === self.player.currentItem else { return }
                 guard !self.skipEndApplied else { return }
                 self.skipEndApplied = true
-                self.advance(1)
+                if self.hasAdjacent(1) { self.advance(1) } else { self.stop() }
             }
         })
         notifications.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in
@@ -202,6 +202,7 @@ final class PlaybackModel: ObservableObject {
         installRemoteCommands()
     }
     func start(video: Video, source: SourceSite, line: PlaybackLine, episode: Episode, parser: ParserEndpoint? = nil, isLive: Bool = false, resume: @escaping (Episode) -> Double, progress: @escaping (Episode, Double) -> Void, inheritedPosition: Double? = nil) {
+        if scopedFile != nil { stop() }
         saveProgress()
         player.pause()
         if let timeObserver { player.removeTimeObserver(timeObserver); self.timeObserver = nil }
@@ -215,7 +216,7 @@ final class PlaybackModel: ObservableObject {
         restoreSpeed()
         loadSkipSettings()
         self.resume = resume; onProgress = progress
-        title = video.name
+        title = source.isDouban ? video.name + " · 预告片" : video.name
         activeLineID = line.id
         clearSubtitles()
         open(episode, inheritedPosition: inheritedPosition)
@@ -272,7 +273,11 @@ final class PlaybackModel: ObservableObject {
         observation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             if item.status == .failed {
                 let message = item.error?.localizedDescription ?? "播放失败"
-                Task { @MainActor [weak self] in self?.failure = message }
+                Task { @MainActor [weak self] in
+                    guard let self, self.player.currentItem === item else { return }
+                    self.stop()
+                    self.failure = message
+                }
             }
         }
         skipIntroApplied = false; skipEndApplied = false
@@ -306,7 +311,7 @@ final class PlaybackModel: ObservableObject {
                         }
                         if !self.skipEndApplied, self.skipSettings.shouldAdvance(position: time.seconds, duration: duration) {
                             self.skipEndApplied = true
-                            self.advance(1)
+                            if self.hasAdjacent(1) { self.advance(1) } else { self.stop() }
                             return
                         }
                     }
@@ -375,6 +380,25 @@ final class PlaybackModel: ObservableObject {
         UserDefaults.standard.set(enabled, forKey: "CatTV.allowLANProxy")
         if !enabled && usingLANProxy { stop() }
     }
+    private var scopedFile: URL?
+    func playPersonalMedia(_ url: URL, title: String) throws {
+        guard url.isFileURL || (["https", "http"].contains(url.scheme?.lowercased() ?? "") && url.host != nil) else {
+            throw SourceError.invalidURL
+        }
+        let label = url.isFileURL ? "本地视频" : "播放直链"
+        let data = try JSONSerialization.data(withJSONObject: ["vod_id": UUID().uuidString, "vod_name": title,
+            "vod_play_url": label + "$personal"])
+        let item = try JSONDecoder().decode(Video.self, from: data)
+        guard let episode = item.lines.first?.episodes.first else { throw SourceError.invalidURL }
+        stop()
+        if url.isFileURL && url.startAccessingSecurityScopedResource() { scopedFile = url }
+        self.title = title
+        activeLineID = 0
+        skipSettings = PlaybackSkipSettings()
+        do { try play(url: url, episode: episode, position: 0) }
+        catch { stop(); throw error }
+    }
+
     func stop() {
         resetComments()
         clearSubtitles()
@@ -387,10 +411,21 @@ final class PlaybackModel: ObservableObject {
         if let timeObserver { player.removeTimeObserver(timeObserver); self.timeObserver = nil }
         setStopTimer(minutes: nil)
         player.pause(); player.replaceCurrentItem(with: nil)
+        scopedFile?.stopAccessingSecurityScopedResource()
+        scopedFile = nil
+        task = nil
+        interruptedPlaying = false
+        selectedParser = nil
+        elapsedSeconds = 0
+        isLive = false
+        isPlaying = false
+        resumeSeekPending = false
+        lastProgressSave = 0
         observation = nil; onProgress = nil; resume = nil
         video = nil; source = nil; line = nil; currentEpisode = nil
         title = ""; episodeName = ""; activeEpisodeID = nil; activeLineID = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        for (command, _) in remoteTargets { command.isEnabled = false }
         do { try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         catch { failure = error.localizedDescription }
     }
@@ -404,6 +439,7 @@ final class PlaybackModel: ObservableObject {
         if duration.isFinite { info[MPMediaItemPropertyPlaybackDuration] = duration }
         info[MPNowPlayingInfoPropertyIsLiveStream] = isLive
         let commands = MPRemoteCommandCenter.shared()
+        for (command, _) in remoteTargets { command.isEnabled = true }
         commands.nextTrackCommand.isEnabled = !isLive
         commands.previousTrackCommand.isEnabled = !isLive
         commands.changePlaybackPositionCommand.isEnabled = !isLive && duration.isFinite

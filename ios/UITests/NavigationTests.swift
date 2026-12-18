@@ -147,7 +147,9 @@ final class NavigationTests: XCTestCase {
         exitPlayer.tap()
         let resumed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", "播放进度：[1-9][0-9]*秒"), object: progress)
         XCTAssertEqual(XCTWaiter.wait(for: [resumed], timeout: 30), .completed)
-        app.buttons["播放设置"].tap()
+        let playbackSettings = app.buttons["播放设置"]
+        if !playbackSettings.isHittable { app.swipeUp() }
+        playbackSettings.tap()
         let intro = app.steppers["skip-intro"]
         XCTAssertTrue(intro.waitForExistence(timeout: 5))
         intro.buttons.element(boundBy: 1).tap()
@@ -256,6 +258,20 @@ final class NavigationTests: XCTestCase {
         }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [stacked], timeout: 20), .completed)
         capture(app, name: "ipad-portrait-detail")
+        let close = app.buttons["close-playback"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+        let stopped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "播放进度：0秒"), object: progress)
+        XCTAssertEqual(XCTWaiter.wait(for: [stopped], timeout: 10), .completed)
+        XCTAssertFalse(close.exists)
+        episode.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 15))
+        tile.tap()
+        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        XCTAssertFalse(close.exists)
+        XCTAssertEqual(progress.label, "播放进度：0秒")
     }
     private func capture(_ app: XCUIApplication, name: String) {
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

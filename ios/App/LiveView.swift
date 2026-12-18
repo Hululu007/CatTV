@@ -114,7 +114,8 @@ private struct LivePlayerView: View {
                 if playback.resolving { ProgressView("正在准备直播") }
                 Spacer()
             }.padding(.horizontal, 6).navigationTitle("直播").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("返回频道") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("返回频道") { playback.stop(); dismiss() } } }
+                .onDisappear { if playback.isLive && !showEPG { playback.stop() } }
                 .task(id: channel.id) { stream = 0; play() }
                 .sheet(isPresented: $showEPG) { EPGView(channel: channel, address: epgURL.isEmpty ? (epgAddress ?? "") : epgURL) }
         }

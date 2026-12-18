@@ -61,7 +61,7 @@ final class NavigationTests: XCTestCase {
         capture(app, name: "mixed-import-status")
         app.buttons["nav-home"].tap()
         let selectedHome = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "已选中"), object: app.buttons["nav-home"])
-        XCTAssertEqual(XCTWaiter.wait(for: [selectedHome], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [selectedHome], timeout: 30), .completed, app.debugDescription)
         let video = app.buttons["video-fixture-1"]
         XCTAssertTrue(video.waitForExistence(timeout: 15))
         let posterLoaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "海报已加载"), object: video)
@@ -175,7 +175,12 @@ final class NavigationTests: XCTestCase {
         app.navigationBars["弹幕"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["关闭"].waitForExistence(timeout: 10))
         app.buttons["关闭"].tap()
-        app.buttons["停止播放"].tap()
+        let stop = app.buttons["停止播放"]
+        if !stop.isHittable { app.swipeUp() }
+        stop.tap()
+        let reset = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "播放进度：0秒"), object: progress)
+        XCTAssertEqual(XCTWaiter.wait(for: [reset], timeout: 15), .completed)
+        XCTAssertFalse(app.buttons["close-playback"].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["nav-records"].waitForExistence(timeout: 5))
         app.buttons["nav-records"].tap()

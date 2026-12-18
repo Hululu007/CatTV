@@ -114,15 +114,15 @@ CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优�
 <table>
   <tr>
     <td align="center">
-      <img src="images/phone-home.jpg" alt="CatTV 手机端首页" width="150" />
+      <img src="images/screenshots/2026-12-18/phone-home.jpg" alt="CatTV 手机端首页" width="150" />
       <br />首页
     </td>
     <td align="center">
-      <img src="images/phone-detail.jpg" alt="CatTV 手机端播放页" width="150" />
+      <img src="images/screenshots/2026-12-18/phone-detail.jpg" alt="CatTV 手机端播放页" width="150" />
       <br />播放页
     </td>
     <td align="center">
-      <img src="images/phone-pip.jpg" alt="CatTV 手机端小窗口播放" width="150" />
+      <img src="images/screenshots/2026-12-18/phone-pip.jpg" alt="CatTV 手机端小窗口播放" width="150" />
       <br />小窗口
     </td>
     <td align="center">
@@ -130,7 +130,7 @@ CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优�
       <br />记录页
     </td>
     <td align="center">
-      <img src="images/phone-settings.jpg" alt="CatTV 手机端设置页" width="150" />
+      <img src="images/screenshots/2026-12-18/phone-settings.jpg" alt="CatTV 手机端设置页" width="150" />
       <br />设置页
     </td>
   </tr>
@@ -138,18 +138,18 @@ CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优�
 
 ### 平板端
 
-<img src="images/tablet-home.jpg" alt="CatTV 平板端首页" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="CatTV 平板端首页" width="70%" />
 <br />首页
 
-<img src="images/tablet-detail.jpg" alt="CatTV 平板端详情页" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="CatTV 平板端详情页" width="70%" />
 <br />详情页
 
 ### TV端
 
-<img src="images/tv-home.jpg" alt="CatTV TV端首页" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="CatTV TV端首页" width="100%" />
 <br />首页
 
-<img src="images/tv-detail.jpg" alt="CatTV TV端详情页" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="CatTV TV端详情页" width="100%" />
 <br />详情页
 
 </div>

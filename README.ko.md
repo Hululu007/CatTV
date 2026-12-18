@@ -47,28 +47,28 @@ CatTV는 AVBox를 기반으로 한 오픈소스 셸 플레이어로, 재생 UI·
 
 <table>
   <tr>
-    <td align="center"><img src="images/phone-home.jpg" alt="Home" width="150" /><br />홈</td>
-    <td align="center"><img src="images/phone-detail.jpg" alt="Player" width="150" /><br />재생 화면</td>
-    <td align="center"><img src="images/phone-pip.jpg" alt="PiP" width="150" /><br />작은 창</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-home.jpg" alt="Home" width="150" /><br />홈</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-detail.jpg" alt="Player" width="150" /><br />재생 화면</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-pip.jpg" alt="PiP" width="150" /><br />작은 창</td>
     <td align="center"><img src="images/phone-history.jpg" alt="History" width="150" /><br />기록</td>
-    <td align="center"><img src="images/phone-settings.jpg" alt="Settings" width="150" /><br />설정</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-settings.jpg" alt="Settings" width="150" /><br />설정</td>
   </tr>
 </table>
 
 ### 태블릿
 
-<img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />홈
 
-<img src="images/tablet-detail.jpg" alt="Tablet · 상세 화면" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 상세 화면" width="70%" />
 <br />상세 화면
 
 ### TV
 
-<img src="images/tv-home.jpg" alt="TV home" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
 <br />홈
 
-<img src="images/tv-detail.jpg" alt="TV · 상세 화면" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 상세 화면" width="100%" />
 <br />상세 화면
 
 </div>

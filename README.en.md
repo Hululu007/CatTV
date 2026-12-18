@@ -47,28 +47,28 @@ CatTV is an open-source shell player based on AVBox. It provides only the playba
 
 <table>
   <tr>
-    <td align="center"><img src="images/phone-home.jpg" alt="Home" width="150" /><br />Home</td>
-    <td align="center"><img src="images/phone-detail.jpg" alt="Player" width="150" /><br />Player</td>
-    <td align="center"><img src="images/phone-pip.jpg" alt="PiP" width="150" /><br />Picture-in-Picture</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-home.jpg" alt="Home" width="150" /><br />Home</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-detail.jpg" alt="Player" width="150" /><br />Player</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-pip.jpg" alt="PiP" width="150" /><br />Picture-in-Picture</td>
     <td align="center"><img src="images/phone-history.jpg" alt="History" width="150" /><br />History</td>
-    <td align="center"><img src="images/phone-settings.jpg" alt="Settings" width="150" /><br />Settings</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-settings.jpg" alt="Settings" width="150" /><br />Settings</td>
   </tr>
 </table>
 
 ### Tablet
 
-<img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />Home
 
-<img src="images/tablet-detail.jpg" alt="Tablet · Details" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · Details" width="70%" />
 <br />Details
 
 ### TV
 
-<img src="images/tv-home.jpg" alt="TV home" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
 <br />Home
 
-<img src="images/tv-detail.jpg" alt="TV · Details" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · Details" width="100%" />
 <br />Details
 
 </div>

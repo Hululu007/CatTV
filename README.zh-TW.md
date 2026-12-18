@@ -47,28 +47,28 @@ CatTV 是基於 AVBox 二次開發的開源空殼播放器，僅提供播放介�
 
 <table>
   <tr>
-    <td align="center"><img src="images/phone-home.jpg" alt="Home" width="150" /><br />首頁</td>
-    <td align="center"><img src="images/phone-detail.jpg" alt="Player" width="150" /><br />播放頁</td>
-    <td align="center"><img src="images/phone-pip.jpg" alt="PiP" width="150" /><br />小視窗</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-home.jpg" alt="Home" width="150" /><br />首頁</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-detail.jpg" alt="Player" width="150" /><br />播放頁</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-pip.jpg" alt="PiP" width="150" /><br />小視窗</td>
     <td align="center"><img src="images/phone-history.jpg" alt="History" width="150" /><br />紀錄頁</td>
-    <td align="center"><img src="images/phone-settings.jpg" alt="Settings" width="150" /><br />設定頁</td>
+    <td align="center"><img src="images/screenshots/2026-12-18/phone-settings.jpg" alt="Settings" width="150" /><br />設定頁</td>
   </tr>
 </table>
 
 ### 平板端
 
-<img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />首頁
 
-<img src="images/tablet-detail.jpg" alt="Tablet · 詳情頁" width="70%" />
+<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 詳情頁" width="70%" />
 <br />詳情頁
 
 ### TV端
 
-<img src="images/tv-home.jpg" alt="TV home" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
 <br />首頁
 
-<img src="images/tv-detail.jpg" alt="TV · 詳情頁" width="100%" />
+<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 詳情頁" width="100%" />
 <br />詳情頁
 
 </div>

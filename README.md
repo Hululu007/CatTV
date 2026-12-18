@@ -138,19 +138,39 @@ CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优�
 
 ### 平板端
 
-<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="CatTV 平板端首页" width="70%" />
-<br />首页
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="CatTV 平板端首页" width="70%" />
+  <br />首页
+</p>
 
-<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="CatTV 平板端详情页" width="70%" />
-<br />详情页
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="CatTV 平板端详情页" width="70%" />
+  <br />详情页
+</p>
 
 ### TV端
 
-<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="CatTV TV端首页" width="100%" />
-<br />首页
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-home.jpg" alt="CatTV TV端首页" width="100%" />
+  <br />首页
+</p>
 
-<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="CatTV TV端详情页" width="100%" />
-<br />详情页
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="CatTV TV端详情页" width="100%" />
+  <br />详情页
+</p>
+
+### Windows 版
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-home.png" alt="Windows · 首页" width="100%" />
+  <br />首页
+</p>
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-detail.png" alt="Windows · 详情页" width="100%" />
+  <br />详情页
+</p>
 
 </div>
 

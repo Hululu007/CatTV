@@ -57,19 +57,39 @@ CatTV es un reproductor de código abierto basado en AVBox. Solo ofrece la inter
 
 ### Tableta
 
-<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
-<br />Inicio
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
+  <br />Inicio
+</p>
 
-<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · Detalles" width="70%" />
-<br />Detalles
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · Detalles" width="70%" />
+  <br />Detalles
+</p>
 
 ### TV
 
-<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
-<br />Inicio
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
+  <br />Inicio
+</p>
 
-<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · Detalles" width="100%" />
-<br />Detalles
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · Detalles" width="100%" />
+  <br />Detalles
+</p>
+
+### Windows
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-home.png" alt="Windows · Inicio" width="100%" />
+  <br />Inicio
+</p>
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-detail.png" alt="Windows · Detalles" width="100%" />
+  <br />Detalles
+</p>
 
 </div>
 

@@ -57,19 +57,39 @@ CatTV は AVBox をベースにしたオープンソースのシェルプレー�
 
 ### タブレット
 
-<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
-<br />ホーム
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
+  <br />ホーム
+</p>
 
-<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 詳細画面" width="70%" />
-<br />詳細画面
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 詳細画面" width="70%" />
+  <br />詳細画面
+</p>
 
 ### TV
 
-<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
-<br />ホーム
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
+  <br />ホーム
+</p>
 
-<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 詳細画面" width="100%" />
-<br />詳細画面
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 詳細画面" width="100%" />
+  <br />詳細画面
+</p>
+
+### Windows 版
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-home.png" alt="Windows · ホーム" width="100%" />
+  <br />ホーム
+</p>
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-detail.png" alt="Windows · 詳細画面" width="100%" />
+  <br />詳細画面
+</p>
 
 </div>
 

@@ -57,19 +57,39 @@ CatTV is an open-source shell player based on AVBox. It provides only the playba
 
 ### Tablet
 
-<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
-<br />Home
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
+  <br />Home
+</p>
 
-<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · Details" width="70%" />
-<br />Details
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · Details" width="70%" />
+  <br />Details
+</p>
 
 ### TV
 
-<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
-<br />Home
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
+  <br />Home
+</p>
 
-<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · Details" width="100%" />
-<br />Details
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · Details" width="100%" />
+  <br />Details
+</p>
+
+### Windows
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-home.png" alt="Windows · Home" width="100%" />
+  <br />Home
+</p>
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-detail.png" alt="Windows · Details" width="100%" />
+  <br />Details
+</p>
 
 </div>
 

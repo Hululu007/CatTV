@@ -57,19 +57,39 @@ CatTV는 AVBox를 기반으로 한 오픈소스 셸 플레이어로, 재생 UI·
 
 ### 태블릿
 
-<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
-<br />홈
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
+  <br />홈
+</p>
 
-<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 상세 화면" width="70%" />
-<br />상세 화면
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 상세 화면" width="70%" />
+  <br />상세 화면
+</p>
 
 ### TV
 
-<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
-<br />홈
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
+  <br />홈
+</p>
 
-<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 상세 화면" width="100%" />
-<br />상세 화면
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 상세 화면" width="100%" />
+  <br />상세 화면
+</p>
+
+### Windows
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-home.png" alt="Windows · 홈" width="100%" />
+  <br />홈
+</p>
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-detail.png" alt="Windows · 상세 화면" width="100%" />
+  <br />상세 화면
+</p>
 
 </div>
 

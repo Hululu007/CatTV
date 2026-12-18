@@ -57,19 +57,39 @@ CatTV 是基於 AVBox 二次開發的開源空殼播放器，僅提供播放介�
 
 ### 平板端
 
-<img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
-<br />首頁
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-home.jpg" alt="Tablet home" width="70%" />
+  <br />首頁
+</p>
 
-<img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 詳情頁" width="70%" />
-<br />詳情頁
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tablet-detail.jpg" alt="Tablet · 詳情頁" width="70%" />
+  <br />詳情頁
+</p>
 
 ### TV端
 
-<img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
-<br />首頁
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-home.jpg" alt="TV home" width="100%" />
+  <br />首頁
+</p>
 
-<img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 詳情頁" width="100%" />
-<br />詳情頁
+<p align="center">
+  <img src="images/screenshots/2026-12-18/tv-detail.jpg" alt="TV · 詳情頁" width="100%" />
+  <br />詳情頁
+</p>
+
+### Windows 版
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-home.png" alt="Windows · 首頁" width="100%" />
+  <br />首頁
+</p>
+
+<p align="center">
+  <img src="images/screenshots/2026-12-18/windows-detail.png" alt="Windows · 詳情頁" width="100%" />
+  <br />詳情頁
+</p>
 
 </div>
 

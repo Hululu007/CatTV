@@ -141,13 +141,16 @@ CatTV 在 AVBox 的开源代码基础上进行品牌调整、适配和后续优�
 <img src="images/tablet-home.jpg" alt="CatTV 平板端首页" width="70%" />
 <br />首页
 
+<img src="images/tablet-detail.jpg" alt="CatTV 平板端详情页" width="70%" />
+<br />详情页
+
 ### TV端
 
 <img src="images/tv-home.jpg" alt="CatTV TV端首页" width="100%" />
 <br />首页
 
-<img src="images/tv-detail.jpg" alt="CatTV TV端播放页" width="100%" />
-<br />播放页
+<img src="images/tv-detail.jpg" alt="CatTV TV端详情页" width="100%" />
+<br />详情页
 
 </div>
 

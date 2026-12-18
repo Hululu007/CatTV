@@ -60,13 +60,16 @@ CatTV は AVBox をベースにしたオープンソースのシェルプレー�
 <img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />ホーム
 
+<img src="images/tablet-detail.jpg" alt="Tablet · 詳細画面" width="70%" />
+<br />詳細画面
+
 ### TV
 
 <img src="images/tv-home.jpg" alt="TV home" width="100%" />
 <br />ホーム
 
-<img src="images/tv-detail.jpg" alt="TV player" width="100%" />
-<br />再生画面
+<img src="images/tv-detail.jpg" alt="TV · 詳細画面" width="100%" />
+<br />詳細画面
 
 </div>
 

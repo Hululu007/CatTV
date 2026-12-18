@@ -60,13 +60,16 @@ CatTV es un reproductor de código abierto basado en AVBox. Solo ofrece la inter
 <img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />Inicio
 
+<img src="images/tablet-detail.jpg" alt="Tablet · Detalles" width="70%" />
+<br />Detalles
+
 ### TV
 
 <img src="images/tv-home.jpg" alt="TV home" width="100%" />
 <br />Inicio
 
-<img src="images/tv-detail.jpg" alt="TV player" width="100%" />
-<br />Reproductor
+<img src="images/tv-detail.jpg" alt="TV · Detalles" width="100%" />
+<br />Detalles
 
 </div>
 

@@ -60,13 +60,16 @@ CatTV 是基於 AVBox 二次開發的開源空殼播放器，僅提供播放介�
 <img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />首頁
 
+<img src="images/tablet-detail.jpg" alt="Tablet · 詳情頁" width="70%" />
+<br />詳情頁
+
 ### TV端
 
 <img src="images/tv-home.jpg" alt="TV home" width="100%" />
 <br />首頁
 
-<img src="images/tv-detail.jpg" alt="TV player" width="100%" />
-<br />播放頁
+<img src="images/tv-detail.jpg" alt="TV · 詳情頁" width="100%" />
+<br />詳情頁
 
 </div>
 

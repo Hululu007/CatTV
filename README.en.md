@@ -60,13 +60,16 @@ CatTV is an open-source shell player based on AVBox. It provides only the playba
 <img src="images/tablet-home.jpg" alt="Tablet home" width="70%" />
 <br />Home
 
+<img src="images/tablet-detail.jpg" alt="Tablet · Details" width="70%" />
+<br />Details
+
 ### TV
 
 <img src="images/tv-home.jpg" alt="TV home" width="100%" />
 <br />Home
 
-<img src="images/tv-detail.jpg" alt="TV player" width="100%" />
-<br />Player
+<img src="images/tv-detail.jpg" alt="TV · Details" width="100%" />
+<br />Details
 
 </div>
 

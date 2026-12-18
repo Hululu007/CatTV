@@ -4,14 +4,14 @@
   <p><strong>원하는 대로, 매일 즐기다</strong></p>
   <p>로컬 재생과 사용자가 직접 설정하는 VOD·라이브 소스를 지원하는 Android 경량 동영상 플레이어입니다. 콘텐츠 소스는 기본 제공되지 않습니다.</p>
   <p>
-    <a href="https://github.com/cx342662/CatTV/releases"><img src="https://img.shields.io/badge/release-v1.3.6-fe7d37?logo=github&logoColor=ffffff&style=flat" alt="release" /></a>
+    <a href="https://github.com/cx342662/CatTV/releases"><img src="https://img.shields.io/github/v/release/cx342662/CatTV?color=fe7d37&logo=github&logoColor=ffffff&style=flat" alt="release" /></a>
     <a href="https://github.com/cx342662/CatTV/stargazers"><img src="https://img.shields.io/github/stars/cx342662/CatTV?style=flat&logo=github&logoColor=ffca28&label=Stars&color=ff6b81" alt="stars" /></a>
     <a href="https://github.com/cx342662/CatTV/blob/main/LICENSE"><img src="https://img.shields.io/github/license/cx342662/CatTV?logo=gnu&logoColor=white&color=fe7d37&style=flat" alt="license" /></a>
     <a href="https://kotlinlang.org/"><img src="https://img.shields.io/badge/language-Kotlin-7F52FF?logo=kotlin&logoColor=7F52FF&style=flat" alt="Kotlin" /></a>
   </p>
 
   <p>
-    <a href="https://github.com/cx342662/CatTV/stargazers"><img src="images/badge-stars.svg" height="66" alt="92 stars on GitHub" /></a>
+    <a href="https://github.com/cx342662/CatTV/stargazers"><img src="images/badge-stars.svg" height="66" alt="538 stars on GitHub" /></a>
     <a href="#disclaimer"><img src="images/badge-privacy.svg" height="66" alt="Privacy first: 100% local, no ads or tracking" /></a>
     <br />
     <a href="https://kotlinlang.org/"><img src="images/badge-kotlin.svg" height="66" alt="Top language Kotlin" /></a>

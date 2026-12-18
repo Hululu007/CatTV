@@ -4,7 +4,7 @@
   <p><strong>随心乐享，每一天</strong></p>
   <p>一款面向 Android 手机的轻量视频播放器，支持本地播放与用户自主配置点播、直播源。</p>
   <p>
-    <a href="https://github.com/cx342662/CatTV/releases"><img src="https://img.shields.io/badge/release-v1.3.6-fe7d37?logo=github&logoColor=ffffff&style=flat" alt="release v1.3.8" /></a>
+    <a href="https://github.com/cx342662/CatTV/releases"><img src="https://img.shields.io/github/v/release/cx342662/CatTV?color=fe7d37&logo=github&logoColor=ffffff&style=flat" alt="release" /></a>
     <a href="https://github.com/cx342662/CatTV/blob/main/LICENSE"><img src="https://img.shields.io/github/license/cx342662/CatTV?logo=gnu&logoColor=white&color=fe7d37&style=flat" alt="license" /></a>
     <a href="https://github.com/cx342662/CatTV/stargazers"><img src="https://img.shields.io/github/stars/cx342662/CatTV?style=flat&logo=github&logoColor=ffca28&label=Stars&color=ff6b81" alt="stars" /></a>
     <a href="https://github.com/cx342662/CatTV/forks"><img src="https://img.shields.io/github/forks/cx342662/CatTV?logo=git&logoColor=f05032&color=4a90d9&style=flat" alt="forks" /></a>
@@ -17,7 +17,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/cx342662/CatTV/stargazers"><img src="images/badge-stars.svg" height="66" alt="92 stars on GitHub" /></a>
+    <a href="https://github.com/cx342662/CatTV/stargazers"><img src="images/badge-stars.svg" height="66" alt="538 stars on GitHub" /></a>
     <a href="#免责声明与用户协议"><img src="images/badge-privacy.svg" height="66" alt="Privacy first: 100% local, no ads or tracking" /></a>
     <br />
     <a href="https://kotlinlang.org/"><img src="images/badge-kotlin.svg" height="66" alt="Top language Kotlin" /></a>

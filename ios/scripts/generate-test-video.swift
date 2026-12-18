@@ -17,7 +17,8 @@ writer.add(input)
 guard writer.startWriting() else { fatalError("Cannot start writing test video: \(String(describing: writer.error))") }
 writer.startSession(atSourceTime: .zero)
 let deadline = Date().addingTimeInterval(30)
-for frame in 0..<144 {
+// Give slow UI runners time to rotate and exercise controls before end-of-item teardown.
+for frame in 0..<720 {
     while !input.isReadyForMoreMediaData {
         guard Date() < deadline, writer.status == .writing else { fatalError("Test video writer stalled") }
         try await Task.sleep(nanoseconds: 5_000_000)
@@ -39,7 +40,7 @@ for frame in 0..<144 {
         }
     }
     CVPixelBufferUnlockBaseAddress(buffer, [])
-    guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: 24)) else { fatalError("Cannot append test frame") }
+    guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: 2)) else { fatalError("Cannot append test frame") }
 }
 input.markAsFinished()
 await writer.finishWriting()

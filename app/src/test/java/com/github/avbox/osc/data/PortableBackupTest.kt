@@ -11,8 +11,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application=android.app.Application::class,sdk=[35])
 class PortableBackupTest {
+    private val examples = File("../docs/sync/examples")
     @Test fun tvWriterRoundTrip(){
-        val file=File("../docs/sync/examples/tv-writer.cattvbackup")
+        val file=File(examples, "tv-writer.cattvbackup")
         val rows=PortableBackup.read(file)
         val snapshot=MobileBackup.fromRows(rows)
         check(snapshot.favorites.single().name=="测试影片")
@@ -21,7 +22,7 @@ class PortableBackupTest {
         check(rows.none { "never" in it.toString() })
     }
     @Test fun windowsRoundTrip(){
-        val src=File("../docs/sync/examples/windows-worker.cattvbackup")
+        val src=File(examples, "windows-worker.cattvbackup")
         val entries=PortableBackup.read(src)
         val snap=MobileBackup.fromRows(entries)
         check(snap.history.single().vodId=="123" && snap.favorites.single().name=="测试影片")
@@ -56,7 +57,7 @@ class PortableBackupTest {
         val dir=File("build/sync-fixtures").apply { mkdirs() }
         val db=File(dir,java.util.UUID.randomUUID().toString())
         val remote=Remote()
-        val windows=File("../docs/sync/examples/windows-change.json").readBytes()
+        val windows=File(examples, "windows-change.json").readBytes()
         val original=JSONObject(windows.decodeToString())
         remote.files[original.getString("deviceId")+"-"+digest(windows)+".json"]=windows
         val row=SyncJournal(db).use { j->
